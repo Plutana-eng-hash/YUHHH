@@ -5,6 +5,8 @@ Frost-Cli is a Windows desktop command workspace with a midnight-blue interface,
 ## Features
 
 - Frost-blue / midnight-navy visual theme
+- Full-screen, borderless transparent overlay window
+- Always-on-top menu; press **Insert** to hide or show it
 - Animated snowfall with adjustable density
 - Overview dashboard and quick-start shortcuts
 - Built-in terminal commands: `help`, `clear`, `version`, `about`, `snow`, and `time`
@@ -17,7 +19,7 @@ Requirements: Windows 10/11, Visual Studio 2022 C++ workload, and CMake 3.20+.
 ```powershell
 cmake -S . -B build -A x64
 cmake --build build --config Release
-.`buildReleaseFrost-Cli.exe
+`.\\build\\Release\\Frost-Cli.exe
 ```
 
 ## GitHub Actions
