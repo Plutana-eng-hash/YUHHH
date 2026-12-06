@@ -341,16 +341,32 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     }
     LogStartup("ImGui context created; reading font atlas.");
     ImGuiIO& startupIO = ImGui::GetIO();
-    if (!startupIO.Fonts || startupIO.Fonts->Fonts.empty()) {
-        LogStartup("ImGui font atlas is missing its default font.");
+    if (!startupIO.Fonts) {
+        LogStartup("ImGui font atlas pointer is null.");
         ImGui::DestroyContext();
         CleanupDeviceD3D();
         DestroyWindow(hwnd);
         UnregisterClass(wc.lpszClassName, wc.hInstance);
         return 1;
     }
+
+    // A newly created ImGui context has an empty font atlas until a font is
+    // explicitly added. Add the built-in default font before indexing Fonts[0].
+    if (startupIO.Fonts->Fonts.empty()) {
+        LogStartup("Font atlas is empty; adding Dear ImGui default font.");
+        ImFont* defaultFont = startupIO.Fonts->AddFontDefault();
+        if (!defaultFont || startupIO.Fonts->Fonts.empty()) {
+            LogStartup("Failed to add Dear ImGui default font.");
+            ImGui::DestroyContext();
+            CleanupDeviceD3D();
+            DestroyWindow(hwnd);
+            UnregisterClass(wc.lpszClassName, wc.hInstance);
+            return 1;
+        }
+    }
     poppins = startupIO.Fonts->Fonts[0];
-    font_icon = startupIO.Fonts->Fonts[0];
+    font_icon = poppins;
+    LogStartup("Default font added and assigned.");
     LogStartup("Default font assigned; applying Frost theme.");
     Theme();
     LogStartup("Frost theme applied.");
