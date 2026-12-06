@@ -120,14 +120,26 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 static LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (g_imguiReady && ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam)) return 1;
     switch (msg) {
+    case WM_NCHITTEST: {
+        // Drag the custom, borderless menu by its top header strip.
+        POINT pt{ (LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam) };
+        ScreenToClient(hwnd, &pt);
+        const int clientW = 900;
+        const int menuLeft = (clientW - 838) / 2;
+        const int menuTop = (650 - 535) / 2;
+        if (pt.x >= menuLeft && pt.x <= menuLeft + 838 &&
+            pt.y >= menuTop && pt.y <= menuTop + 34)
+            return HTCAPTION;
+        return HTCLIENT;
+    }
     case WM_HOTKEY:
         if (wParam == 1) {
             g_insertWasDown = true;
             g_menuVisible = !g_menuVisible;
             if (g_menuVisible) {
                 ShowWindow(hwnd, SW_SHOW);
-                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, GetSystemMetrics(SM_CXSCREEN),
-                    GetSystemMetrics(SM_CYSCREEN), SWP_SHOWWINDOW);
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
                 SetForegroundWindow(hwnd);
             } else {
                 ShowWindow(hwnd, SW_HIDE);
@@ -433,7 +445,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     const int menuX = (screenW - menuW) / 2;
     const int menuY = (screenH - menuH) / 2;
     HWND hwnd = CreateWindowEx(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+        WS_EX_TOPMOST | WS_EX_APPWINDOW | WS_EX_LAYERED,
         wc.lpszClassName, _T("Frost-Cli"),
         WS_POPUP, menuX, menuY, menuW, menuH, nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd) {
@@ -541,7 +553,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
             g_menuVisible = !g_menuVisible;
             if (g_menuVisible) {
                 ShowWindow(hwnd, SW_SHOW);
-                SetWindowPos(hwnd, HWND_TOPMOST, menuX, menuY, menuW, menuH, SWP_SHOWWINDOW);
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
                 SetForegroundWindow(hwnd);
             } else {
                 ShowWindow(hwnd, SW_HIDE);
