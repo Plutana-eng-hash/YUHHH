@@ -286,7 +286,6 @@ static void MenuPanel(const char* title, ImVec2 pos, ImVec2 size, const std::fun
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 p = ImGui::GetWindowPos();
     dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), IM_COL32(32,32,32,255), 5.0f);
-    dl->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), IM_COL32(50,50,50,255), 5.0f);
     ImGui::SetCursorPos(ImVec2(10, 8));
     ImGui::TextColored(ImVec4(.42f,.42f,.42f,1), "%s", title);
     ImGui::SetCursorPos(ImVec2(10, 30));
@@ -434,8 +433,6 @@ namespace render_ui {
         const ImVec2 pos = ImGui::GetWindowPos();
         draw->AddRectFilled(ImVec2(pos.x + 9, pos.y + 486), ImVec2(pos.x + 152, pos.y + 523),
             IM_COL32(41, 41, 41, (int)(255 * ImGui::GetStyle().Alpha)), 5.0f);
-        draw->AddRect(ImVec2(pos.x + 9, pos.y + 486), ImVec2(pos.x + 152, pos.y + 523),
-            IM_COL32(50, 50, 50, (int)(255 * ImGui::GetStyle().Alpha)), 5.0f);
         draw->AddText(ImVec2(pos.x + 49, pos.y + 488), IM_COL32(105,105,105,255), "(Frost-Cli)");
         draw->AddText(ImVec2(pos.x + 49, pos.y + 503), IM_COL32(255,255,255,255), "Windows x64");
         draw->AddCircleFilled(ImVec2(pos.x + 29, pos.y + 504), 12.0f, IM_COL32(174,139,148,255));
