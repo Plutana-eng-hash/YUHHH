@@ -499,7 +499,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     const int menuX = (screenW - menuW) / 2;
     const int menuY = (screenH - menuH) / 2;
     HWND hwnd = CreateWindowEx(
-        WS_EX_TOPMOST | WS_EX_APPWINDOW | WS_EX_LAYERED,
+        WS_EX_TOPMOST | WS_EX_APPWINDOW,
         wc.lpszClassName, _T("Frost-Cli"),
         WS_POPUP, menuX, menuY, menuW, menuH, nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd) {
@@ -509,9 +509,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         return 1;
     }
 
-    // Color-key only the unused black pixels around the rounded menu surface.
-    // This avoids the solid black rectangular backing and visible window edge.
-    SetLayeredWindowAttributes(hwnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
     LogStartup("Window created; initializing Direct3D.");
     if (!CreateDeviceD3D(hwnd)) {
         LogStartup("Direct3D initialization failed.");
@@ -627,7 +624,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         DrawUI();
         ImGui::Render();
 
-        const float clear[4] = { 0.f, 0.f, 0.f, 1.f };
+        const float clear[4] = { 26.f / 255.f, 26.f / 255.f, 26.f / 255.f, 1.f };
         g_context->OMSetRenderTargets(1, &g_renderTarget, nullptr);
         g_context->ClearRenderTargetView(g_renderTarget, clear);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
