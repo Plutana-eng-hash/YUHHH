@@ -443,10 +443,13 @@ namespace render_ui {
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 pos = ImGui::GetWindowPos();
         const int alpha = (int)(255 * ImGui::GetStyle().Alpha);
-        draw->AddRectFilled(ImVec2(pos.x, pos.y), ImVec2(pos.x + 161, pos.y + 535),
-            IM_COL32(32,32,32,alpha), 10.0f, ImDrawFlags_RoundCornersLeft);
-        draw->AddRectFilled(ImVec2(pos.x + 160, pos.y), ImVec2(pos.x + 838, pos.y + 535),
-            IM_COL32(26,26,26,alpha), 10.0f, ImDrawFlags_RoundCornersRight);
+
+        // Paint the complete client area first. Square outer edges prevent the
+        // color-keyed window from exposing dark strips along the bottom/right.
+        draw->AddRectFilled(pos, pos + ImVec2(838.0f, 535.0f),
+            IM_COL32(26, 26, 26, alpha), 0.0f);
+        draw->AddRectFilled(pos, pos + ImVec2(161.0f, 535.0f),
+            IM_COL32(32, 32, 32, alpha), 0.0f);
         draw->AddText(poppins, 20.0f, ImVec2(pos.x + 23, pos.y + 27), IM_COL32(245,245,245,alpha), "FROST-CLI");
     }
 
