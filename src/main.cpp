@@ -89,9 +89,10 @@ static LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             g_insertWasDown = true;
             g_menuVisible = !g_menuVisible;
             if (g_menuVisible) {
-                ShowWindow(hwnd, SW_SHOWNA);
+                ShowWindow(hwnd, SW_SHOW);
                 SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, GetSystemMetrics(SM_CXSCREEN),
-                    GetSystemMetrics(SM_CYSCREEN), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    GetSystemMetrics(SM_CYSCREEN), SWP_SHOWWINDOW);
+                SetForegroundWindow(hwnd);
             } else {
                 ShowWindow(hwnd, SW_HIDE);
             }
@@ -175,6 +176,8 @@ static void RunCommand() {
 static void Snowfall() {
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     ImVec2 size = ImGui::GetIO().DisplaySize;
+    // Avoid the DXGI + layered-window color-key path that can render fully invisible on some systems.
+    draw->AddRectFilled(ImVec2(0, 0), size, IM_COL32(5, 12, 25, 255));
     if (flakes.size() != (size_t)snowCount) {
         flakes.resize(snowCount);
         for (auto& f : flakes) { f.p = ImVec2((float)(rand()%((int)size.x+1)), (float)(rand()%((int)size.y+1))); f.speed = 18.f + (rand()%55); f.radius = 1.f + (rand()%20)/10.f; f.drift = -8.f + (rand()%16); }
@@ -263,7 +266,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     const int screenW = GetSystemMetrics(SM_CXSCREEN);
     const int screenH = GetSystemMetrics(SM_CYSCREEN);
     HWND hwnd = CreateWindowEx(
-        WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         wc.lpszClassName, _T("Frost-Cli"),
         WS_POPUP, 0, 0, screenW, screenH, nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd) {
@@ -271,9 +274,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         UnregisterClass(wc.lpszClassName, wc.hInstance);
         return 1;
     }
-
-    // Pure black is the transparent color key; all Frost UI pixels remain visible.
-    SetLayeredWindowAttributes(hwnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
 
     if (!CreateDeviceD3D(hwnd)) {
         CleanupDeviceD3D();
@@ -307,8 +307,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         AddLine("Insert hotkey registration unavailable; using keyboard polling fallback.");
     }
 
-    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, screenW, screenH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, screenW, screenH, SWP_SHOWWINDOW);
+    ShowWindow(hwnd, SW_SHOW);
+    SetForegroundWindow(hwnd);
     UpdateWindow(hwnd);
 
     while (g_running) {
