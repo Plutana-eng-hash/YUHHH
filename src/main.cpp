@@ -17,6 +17,7 @@
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx11.h"
+#include "esp.h"
 
 // Definitions required by the repository's customized ImGui widgets.
 float content_animation = 1.0f;
@@ -620,12 +621,24 @@ namespace render_ui {
         ImGui::MenuChild("Player ESP", ImVec2(320, 218));
         {
             ImGui::SetCursorPos(ImVec2(12, 12));
-            static bool enabled = true, boxes = true, names = true, health = true, distance = false;
-            ImGui::Checkbox("Enable player visuals", &enabled);
-            ImGui::Checkbox("Bounding boxes", &boxes);
-            ImGui::Checkbox("Player names", &names);
-            ImGui::Checkbox("Health indicators", &health);
-            ImGui::Checkbox("Distance", &distance);
+            bool enabled = g_espOptions.enabled.load();
+            bool boxes = g_espOptions.boxes.load();
+            bool names = g_espOptions.names.load();
+            bool health = g_espOptions.health.load();
+            bool distance = g_espOptions.distance.load();
+            bool snaplines = g_espOptions.snaplines.load();
+            unsigned int maxDistance = g_espOptions.maxDistance.load();
+            if (ImGui::Checkbox("Enable player visuals", &enabled)) g_espOptions.enabled.store(enabled);
+            if (ImGui::Checkbox("Bounding boxes", &boxes)) g_espOptions.boxes.store(boxes);
+            if (ImGui::Checkbox("Player names", &names)) g_espOptions.names.store(names);
+            if (ImGui::Checkbox("Health indicators", &health)) g_espOptions.health.store(health);
+            if (ImGui::Checkbox("Distance", &distance)) g_espOptions.distance.store(distance);
+            if (ImGui::Checkbox("Snaplines", &snaplines)) g_espOptions.snaplines.store(snaplines);
+            int maxDistanceSetting = static_cast<int>(maxDistance);
+            ImGui::SetNextItemWidth(284.0f);
+            if (ImGui::SliderInt("Maximum distance", &maxDistanceSetting, 100, 5000))
+                g_espOptions.maxDistance.store(static_cast<unsigned int>(maxDistanceSetting));
+            ImGui::TextDisabled("Offset-driven overlay: %s", FrostEspStatus().c_str());
         }
         ImGui::EndChild();
 
@@ -717,6 +730,9 @@ namespace render_ui {
             ImGui::TextDisabled("ACCOUNT");
             ImGui::Text("Signed in as: %s", g_accountUsername[0] ? g_accountUsername : "Unknown");
             ImGui::TextDisabled("Authentication is handled securely by Cloudflare.");
+            ImGui::TextDisabled("Roblox offset version: %s", g_offsets.version.empty() ? "Unknown" : g_offsets.version.c_str());
+            ImGui::TextDisabled("Offset classes loaded: %zu", g_offsets.values.size());
+            ImGui::TextDisabled("Visuals status: %s", FrostEspStatus().c_str());
             ImGui::Spacing();
             if (ImGui::Button("LOG OUT", ImVec2(150, 36))) {
                 SecureZeroMemory(g_authToken, sizeof(g_authToken));
@@ -942,7 +958,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         return 1;
     }
     g_imguiReady = true;
-    LogStartup("ImGui initialized; showing window.");
+    StartFrostEsp(GetOffset);
+    LogStartup("ImGui initialized; offset-driven visuals worker started.");
 
     // Poll Insert once per message-loop iteration. Mixing RegisterHotKey with
     // GetAsyncKeyState caused two independent toggle paths and visible flash/reopen races.
@@ -996,6 +1013,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     }
 
     LogStartup("Render loop ended; shutting down.");
+    StopFrostEsp();
     g_imguiReady = false;
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
