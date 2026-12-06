@@ -1,4 +1,3 @@
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <d3d11.h>
 #include <tchar.h>
@@ -15,6 +14,12 @@
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx11.h"
+
+// Definitions required by the repository's customized ImGui widgets.
+float content_animation = 1.0f;
+float accent_colour[4] = { 0.20f, 0.62f, 0.96f, 1.0f };
+ImFont* poppins = nullptr;
+ImFont* font_icon = nullptr;
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -229,7 +234,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     HWND hwnd = CreateWindow(wc.lpszClassName, _T("Frost-Cli"), WS_OVERLAPPEDWINDOW, 100, 100, 1120, 760, nullptr, nullptr, wc.hInstance, nullptr);
     if (!CreateDeviceD3D(hwnd)) { CleanupDeviceD3D(); DestroyWindow(hwnd); UnregisterClass(wc.lpszClassName, wc.hInstance); return 1; }
     ShowWindow(hwnd, SW_SHOWDEFAULT); UpdateWindow(hwnd);
-    IMGUI_CHECKVERSION(); ImGui::CreateContext(); Theme();
+    IMGUI_CHECKVERSION(); ImGui::CreateContext();
+    poppins = ImGui::GetIO().Fonts->Fonts[0];
+    font_icon = ImGui::GetIO().Fonts->Fonts[0];
+    Theme();
     ImGui_ImplWin32_Init(hwnd); ImGui_ImplDX11_Init(g_device, g_context);
     while (g_running) {
         MSG msg; while (PeekMessage(&msg, nullptr, 0U, 0U, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessage(&msg); }
