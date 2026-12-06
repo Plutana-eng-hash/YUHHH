@@ -7,6 +7,7 @@ endif()
 
 add_executable(Frost-Cli WIN32
   src/main.cpp
+  src/esp.cpp
   imgui.cpp
   imgui_draw.cpp
   imgui_tables.cpp
@@ -18,7 +19,7 @@ add_executable(Frost-Cli WIN32
 target_compile_features(Frost-Cli PRIVATE cxx_std_17)
 target_include_directories(Frost-Cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(Frost-Cli PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(Frost-Cli PRIVATE d3d11 dxgi dwmapi)
+target_link_libraries(Frost-Cli PRIVATE d3d11 dxgi dwmapi gdi32)
 if(MSVC)
   target_compile_options(Frost-Cli PRIVATE /W4 /permissive- /EHsc)
   set_property(TARGET Frost-Cli PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
