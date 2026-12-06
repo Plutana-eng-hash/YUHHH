@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <cstdio>
 #include <d3d11.h>
 #include <tchar.h>
 #include <chrono>
@@ -32,6 +33,33 @@ static bool g_running = true;
 static bool g_imguiReady = false;
 static bool g_menuVisible = true;
 static bool g_insertWasDown = false;
+static char g_logPath[MAX_PATH]{};
+static void LogStartup(const char* message) {
+    if (!g_logPath[0]) {
+        char temp[MAX_PATH]{};
+        DWORD n = GetTempPathA(MAX_PATH, temp);
+        if (!n || n >= MAX_PATH) return;
+        strcpy_s(g_logPath, temp);
+        strcat_s(g_logPath, "Frost-Cli-startup.log");
+    }
+    FILE* file = nullptr;
+    if (fopen_s(&file, g_logPath, "ab") == 0 && file) {
+        SYSTEMTIME st{}; GetLocalTime(&st);
+        fprintf(file, "[%02u:%02u:%02u.%03u] %s\r\n", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, message);
+        fclose(file);
+    }
+}
+static LONG WINAPI FrostUnhandledException(EXCEPTION_POINTERS* info) {
+    char line[256]{};
+    sprintf_s(line, "FATAL exception 0x%08lX at address %p",
+        info && info->ExceptionRecord ? info->ExceptionRecord->ExceptionCode : 0,
+        info && info->ExceptionRecord ? info->ExceptionRecord->ExceptionAddress : nullptr);
+    LogStartup(line);
+    char message[512]{};
+    sprintf_s(message, "Frost-Cli crashed.\\n\\n%s\\n\\nDiagnostic log: %s", line, g_logPath);
+    MessageBoxA(nullptr, message, "Frost-Cli crash", MB_OK | MB_ICONERROR);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 
 static void CreateRenderTarget() {
     ID3D11Texture2D* backBuffer = nullptr;
@@ -257,8 +285,12 @@ static void DrawUI() {
     ImGui::End();
 }
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
+    SetUnhandledExceptionFilter(FrostUnhandledException);
+    LogStartup("Process started.");
+    SetProcessDPIAware();
     WNDCLASSEX wc{sizeof(WNDCLASSEX), CS_CLASSDC, WndProc, 0, 0, instance, nullptr, nullptr, nullptr, nullptr, _T("FrostCliWindow"), nullptr};
     if (!RegisterClassEx(&wc)) {
+        LogStartup("RegisterClassEx failed.");
         MessageBox(nullptr, _T("Could not register the Frost-Cli window class."), _T("Frost-Cli startup error"), MB_ICONERROR | MB_OK);
         return 1;
     }
@@ -270,12 +302,15 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         wc.lpszClassName, _T("Frost-Cli"),
         WS_POPUP, 0, 0, screenW, screenH, nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd) {
+        LogStartup("CreateWindowEx failed.");
         MessageBox(nullptr, _T("Could not create the Frost-Cli overlay window."), _T("Frost-Cli startup error"), MB_ICONERROR | MB_OK);
         UnregisterClass(wc.lpszClassName, wc.hInstance);
         return 1;
     }
 
+    LogStartup("Window created; initializing Direct3D.");
     if (!CreateDeviceD3D(hwnd)) {
+        LogStartup("Direct3D initialization failed.");
         CleanupDeviceD3D();
         MessageBox(hwnd, _T("Direct3D 11 initialization failed. Update your graphics driver and try again."),
             _T("Frost-Cli graphics error"), MB_ICONERROR | MB_OK);
@@ -284,16 +319,20 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         return 1;
     }
 
+    LogStartup("Direct3D initialized; creating ImGui context.");
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     poppins = ImGui::GetIO().Fonts->Fonts[0];
     font_icon = ImGui::GetIO().Fonts->Fonts[0];
     Theme();
 
-    if (!ImGui_ImplWin32_Init(hwnd) || !ImGui_ImplDX11_Init(g_device, g_context)) {
+    const bool win32BackendReady = ImGui_ImplWin32_Init(hwnd);
+    const bool dx11BackendReady = win32BackendReady && ImGui_ImplDX11_Init(g_device, g_context);
+    if (!win32BackendReady || !dx11BackendReady) {
+        LogStartup("Dear ImGui backend initialization failed.");
         MessageBox(hwnd, _T("Dear ImGui could not initialize its Windows/DirectX backends."),
             _T("Frost-Cli startup error"), MB_ICONERROR | MB_OK);
-        ImGui_ImplWin32_Shutdown();
+        if (win32BackendReady) ImGui_ImplWin32_Shutdown();
         ImGui::DestroyContext();
         CleanupDeviceD3D();
         DestroyWindow(hwnd);
@@ -301,6 +340,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         return 1;
     }
     g_imguiReady = true;
+    LogStartup("ImGui initialized; showing window.");
 
     if (!RegisterHotKey(hwnd, 1, MOD_NOREPEAT, VK_INSERT)) {
         // Fallback polling below still supports Insert if Windows cannot register the hotkey.
@@ -312,6 +352,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     SetForegroundWindow(hwnd);
     UpdateWindow(hwnd);
 
+    LogStartup("Entering render loop.");
     while (g_running) {
         MSG msg;
         while (PeekMessage(&msg, nullptr, 0U, 0U, PM_REMOVE)) {
@@ -356,6 +397,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         g_insertWasDown = insertDown;
     }
 
+    LogStartup("Render loop ended; shutting down.");
     UnregisterHotKey(hwnd, 1);
     g_imguiReady = false;
     ImGui_ImplDX11_Shutdown();
