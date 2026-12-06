@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <cstring>
+#include <ctime>
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx11.h"
@@ -202,7 +203,7 @@ static void DrawUI() {
         ImGui::SameLine(); if (ImGui::Button("about")) { activePage=1; strcpy_s(command,"about"); focusCommand=true; }
         ImGui::SameLine(); if (ImGui::Button("time")) { activePage=1; strcpy_s(command,"time"); focusCommand=true; }
     } else if (activePage==1) {
-        Panel("Terminal", "Built-in local commands · no arbitrary shell execution");
+        Panel("Terminal", "Built-in local commands - no arbitrary shell execution");
         ImGui::BeginChild("output", ImVec2(0,-55), true);
         for (const auto& line : history) ImGui::TextWrapped("%s", line.c_str());
         if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()-8) ImGui::SetScrollHereY(1.f);
