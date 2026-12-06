@@ -361,10 +361,11 @@ static bool FrostRegisterRequest() {
     WinHttpSetTimeouts(session, 5000, 5000, 8000, 8000);
     HINTERNET connection = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
     HINTERNET request = connection ? WinHttpOpenRequest(connection, L"POST", L"/register", nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
-    std::string body = "{\\"username\\":\\"" + JsonEscape(g_loginUser) + "\\",\\"password\\":\\"" + JsonEscape(g_loginPassword) + "\\"}";
+    std::string body = "{\"username\":\"" + JsonEscape(g_loginUser) +
+        "\",\"password\":\"" + JsonEscape(g_loginPassword) + "\"}";
     bool ok = false;
     if (request) {
-        const wchar_t* headers = L"Content-Type: application/json\\r\\n";
+        const wchar_t* headers = L"Content-Type: application/json\r\n";
         if (WinHttpSendRequest(request, headers, (DWORD)-1L, (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) && WinHttpReceiveResponse(request, nullptr)) {
             DWORD status = 0, size = sizeof(status);
             WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
