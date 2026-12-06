@@ -509,6 +509,8 @@ namespace render_ui {
         }
     }
 
+    void settings_tab();
+
     void RenderTab() {
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 pos = ImGui::GetWindowPos();
