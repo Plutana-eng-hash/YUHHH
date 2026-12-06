@@ -446,9 +446,9 @@ namespace render_ui {
 
         // Paint the complete client area first. Square outer edges prevent the
         // color-keyed window from exposing dark strips along the bottom/right.
-        draw->AddRectFilled(pos, pos + ImVec2(838.0f, 535.0f),
+        draw->AddRectFilled(pos, ImVec2(pos.x + 838.0f, pos.y + 535.0f),
             IM_COL32(26, 26, 26, alpha), 0.0f);
-        draw->AddRectFilled(pos, pos + ImVec2(161.0f, 535.0f),
+        draw->AddRectFilled(pos, ImVec2(pos.x + 161.0f, pos.y + 535.0f),
             IM_COL32(32, 32, 32, alpha), 0.0f);
         draw->AddText(poppins, 20.0f, ImVec2(pos.x + 23, pos.y + 27), IM_COL32(245,245,245,alpha), "FROST-CLI");
     }
