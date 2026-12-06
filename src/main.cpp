@@ -43,6 +43,7 @@ static void CreateRenderTarget() {
 static void CleanupRenderTarget() {
     if (g_renderTarget) { g_renderTarget->Release(); g_renderTarget = nullptr; }
 }
+static void CleanupDeviceD3D();
 static bool CreateDeviceD3D(HWND hwnd) {
     DXGI_SWAP_CHAIN_DESC desc{};
     desc.BufferCount = 2;
@@ -85,6 +86,7 @@ static LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     switch (msg) {
     case WM_HOTKEY:
         if (wParam == 1) {
+            g_insertWasDown = true;
             g_menuVisible = !g_menuVisible;
             if (g_menuVisible) {
                 ShowWindow(hwnd, SW_SHOWNA);
