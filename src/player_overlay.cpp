@@ -10,6 +10,7 @@
 
 namespace frost::players {
 namespace {
+using u8 = std::uint8_t;
 using u64 = std::uint64_t;
 using u32 = std::uint32_t;
 using i32 = std::int32_t;
@@ -290,7 +291,7 @@ bool WorldToScreen(Vec3 world, f32& x, f32& y) {
     const f32 cameraZ = Dot(relative, { cameraPose.rotation[6], cameraPose.rotation[7], cameraPose.rotation[8] });
     const f32 depth = -cameraZ;
     if (depth < 0.05f) return false;
-    const f32 tangentY = std::tanf(cameraFov * (3.14159265358979f / 360.0f));
+    const f32 tangentY = std::tan(cameraFov * (3.14159265358979f / 360.0f));
     if (tangentY <= 0.001f) return false;
     const f32 tangentX = tangentY * (static_cast<f32>(screenWidth) / static_cast<f32>(screenHeight));
     const f32 nx = (cameraX / depth) / tangentX;
