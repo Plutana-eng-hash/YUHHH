@@ -35,6 +35,7 @@ ImFont* font_icon = nullptr;
 #include <map>
 #include <stdexcept>
 namespace fs = std::filesystem;
+static void LogStartup(const char* message);
 
 struct FrostOffsetData {
     std::string version;
