@@ -1130,10 +1130,10 @@ bool ImGui::Checkbox(const char* label, bool* v)
     const ImVec2 label_size = CalcTextSize(label, NULL, true);
 
     const float square_sz = GetFrameHeight();
-    const float spacingx = style.ItemInnerSpacing.x - 5; // Ðàññòîÿíèå ìåæäó êâàäðàòîì è òåêñòîì
-    const float spacingy = style.ItemInnerSpacing.y - 20; // Ðàññòîÿíèå ìåæäó êâàäðàòîì è òåêñòîì
-    const ImVec2 pos = window->DC.CursorPos + ImVec2(square_sz + spacingx, square_sz + spacingy); // Ñäâèãàåì ïîçèöèþ íà square_sz + spacing âïðàâî
-    const ImRect total_bb(pos, pos + ImVec2(20, 20));
+    const float spacingx = style.ItemInnerSpacing.x - 5; // ÃÃ Ã±Ã±Ã²Ã®Ã¿Ã­Ã¨Ã¥ Ã¬Ã¥Ã¦Ã¤Ã³ ÃªÃ¢Ã Ã¤Ã°Ã Ã²Ã®Ã¬ Ã¨ Ã²Ã¥ÃªÃ±Ã²Ã®Ã¬
+    const float spacingy = style.ItemInnerSpacing.y - 20; // ÃÃ Ã±Ã±Ã²Ã®Ã¿Ã­Ã¨Ã¥ Ã¬Ã¥Ã¦Ã¤Ã³ ÃªÃ¢Ã Ã¤Ã°Ã Ã²Ã®Ã¬ Ã¨ Ã²Ã¥ÃªÃ±Ã²Ã®Ã¬
+    const ImVec2 pos = window->DC.CursorPos + ImVec2(square_sz + spacingx, square_sz + spacingy); // Ã‘Ã¤Ã¢Ã¨Ã£Ã Ã¥Ã¬ Ã¯Ã®Ã§Ã¨Ã¶Ã¨Ã¾ Ã­Ã  square_sz + spacing Ã¢Ã¯Ã°Ã Ã¢Ã®
+    const ImRect total_bb(pos, pos + ImVec2(18, 18));
     ItemSize(total_bb, style.FramePadding.y);
     if (!ItemAdd(total_bb, id))
         return false;
@@ -1175,14 +1175,19 @@ bool ImGui::Checkbox(const char* label, bool* v)
     it_fill->second = ImClamp(it_fill->second + (2.55f * ImGui::GetIO().DeltaTime * -1.0f), it_hover->second, 1.f);
     it_fill->second *= min(GetStyle().Alpha * 1.2, 1.f);
 
-    const ImRect check_bb(pos, pos + ImVec2(square_sz, square_sz));
+    const ImRect check_bb(pos, pos + ImVec2(18, 18));
     RenderNavHighlight(total_bb, id);
 
-    GetWindowDrawList()->AddRect(ImVec2(check_bb.Min.x - 1, check_bb.Min.y - 1), ImVec2(check_bb.Min.x + 20, check_bb.Min.y + 20), ImColor(41, 41, 41, int(255 * ImGui::GetStyle().Alpha)), 3);
-    GetWindowDrawList()->AddRect(ImVec2(check_bb.Min.x - 1, check_bb.Min.y - 1), ImVec2(check_bb.Min.x + 20, check_bb.Min.y + 20), ImColor(75, 75, 75, int(255 * it_filled->second)), 3);
+    // Compact checkbox: border and checkmark stay strictly inside the hit box.
+    const ImU32 box_bg = IM_COL32(35, 35, 37, (int)(255 * style.Alpha));
+    const ImU32 box_border = IM_COL32(82, 82, 86, (int)(255 * style.Alpha));
+    GetWindowDrawList()->AddRectFilled(check_bb.Min, check_bb.Max, box_bg, 3.0f);
+    GetWindowDrawList()->AddRect(check_bb.Min + ImVec2(0.5f, 0.5f),
+        check_bb.Max - ImVec2(0.5f, 0.5f), box_border, 3.0f, 0, 1.0f);
 
     if (*v)
-        RenderCheckMark(window->DrawList, check_bb.Min + ImVec2(4, 3), ImColor(174, 139, 148, int(255 * ImGui::GetStyle().Alpha)), square_sz - 4);
+        RenderCheckMark(window->DrawList, check_bb.Min + ImVec2(4.0f, 4.0f),
+            ImColor(238, 238, 242, (int)(255 * style.Alpha)), 10.0f);
 
     GetWindowDrawList()->AddText(ImVec2(check_bb.Max.x + spacingx + 10, check_bb.Min.y), ImColor(105, 105, 105, int(255 * ImGui::GetStyle().Alpha)), label);
     GetWindowDrawList()->AddText(ImVec2(check_bb.Max.x + spacingx + 10, check_bb.Min.y), ImColor(255, 255, 255, int(255 * it_filled->second)), label);
@@ -5146,7 +5151,6 @@ bool ImGui::beginchildex(const char* name, ImGuiID id, const ImVec2& size_arg, b
     auto p = ImGui::GetWindowPos() - ImVec2(0, 7);
 
     parent_window->DrawList->AddRectFilled(pos, p + size_arg, ImColor(32, 32, 32, int(255 * ImGui::GetStyle().Alpha)), 5);
-    parent_window->DrawList->AddRect(pos, p + size_arg, ImColor(50, 50, 50, int(255 * GetStyle().Alpha)), 5);
 
     parent_window->DrawList->AddText(poppins, 17, pos + ImVec2(10, 8), ImColor(105, 105, 105, int(255 * ImGui::GetStyle().Alpha)), name);
 
