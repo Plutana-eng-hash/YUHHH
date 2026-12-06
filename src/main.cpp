@@ -291,6 +291,8 @@ static char g_loginUser[64] = {};
 static char g_loginPassword[128] = {};
 static char g_authToken[256] = {};
 static char g_loginMessage[160] = "Sign in to continue";
+static char g_accountUsername[64] = {};
+static bool g_registerMode = false;
 static std::string JsonEscape(const char* input) {
     std::string out;
     for (const unsigned char* p = (const unsigned char*)input; *p; ++p) {
@@ -338,11 +340,38 @@ static bool FrostLoginRequest() {
                         g_authToken[end - at] = 0; ok = true;
                     }
                 }
-                if (ok) strcpy_s(g_loginMessage, "Login successful");
+                if (ok) { strcpy_s(g_loginMessage, "Login successful"); strcpy_s(g_accountUsername, g_loginUser); }
                 else strcpy_s(g_loginMessage, "Unexpected response from auth service");
             } else if (status == 401) strcpy_s(g_loginMessage, "Incorrect username or password");
             else if (status == 429) strcpy_s(g_loginMessage, "Too many attempts. Try again shortly");
             else strcpy_s(g_loginMessage, "Authentication service rejected the request");
+        } else strcpy_s(g_loginMessage, "Connection failed. Check your internet connection");
+    } else strcpy_s(g_loginMessage, "Could not open secure connection");
+    if (request) WinHttpCloseHandle(request);
+    if (connection) WinHttpCloseHandle(connection);
+    WinHttpCloseHandle(session);
+    SecureZeroMemory(g_loginPassword, sizeof(g_loginPassword));
+    return ok;
+}
+
+static bool FrostRegisterRequest() {
+    const wchar_t* host = L"frost-cli-auth.bu1ttickler69420.workers.dev";
+    HINTERNET session = WinHttpOpen(L"Frost-Cli/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) { strcpy_s(g_loginMessage, "Could not initialize secure connection"); return false; }
+    WinHttpSetTimeouts(session, 5000, 5000, 8000, 8000);
+    HINTERNET connection = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    HINTERNET request = connection ? WinHttpOpenRequest(connection, L"POST", L"/register", nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
+    std::string body = "{\\"username\\":\\"" + JsonEscape(g_loginUser) + "\\",\\"password\\":\\"" + JsonEscape(g_loginPassword) + "\\"}";
+    bool ok = false;
+    if (request) {
+        const wchar_t* headers = L"Content-Type: application/json\\r\\n";
+        if (WinHttpSendRequest(request, headers, (DWORD)-1L, (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) && WinHttpReceiveResponse(request, nullptr)) {
+            DWORD status = 0, size = sizeof(status);
+            WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
+            if (status == 201) { strcpy_s(g_loginMessage, "Account created. Sign in now."); ok = true; }
+            else if (status == 409) strcpy_s(g_loginMessage, "That username is already taken");
+            else if (status == 400) strcpy_s(g_loginMessage, "Use 3-32 letters/numbers and a 12+ character password");
+            else strcpy_s(g_loginMessage, "Account creation failed. Try again.");
         } else strcpy_s(g_loginMessage, "Connection failed. Check your internet connection");
     } else strcpy_s(g_loginMessage, "Could not open secure connection");
     if (request) WinHttpCloseHandle(request);
@@ -492,8 +521,50 @@ namespace render_ui {
         ImGui::SetCursorPos(ImVec2(13, 208));
         if (ImGui::Rendertab("p", "Players", menuTab == 1)) menuTab = 1;
 
+        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 281), muted, "General");
+        ImGui::SetCursorPos(ImVec2(13, 299));
+        if (ImGui::Rendertab("s", "Settings", menuTab == 2)) menuTab = 2;
+
         if (menuTab == 0) legit_bot_tab();
         else if (menuTab == 1) players_tab();
+        else if (menuTab == 2) settings_tab();
+    }
+
+    void settings_tab() {
+        ImGui::SetCursorPos(ImVec2(169, 38));
+        ImGui::MenuChild("Settings", ImVec2(656, 420));
+        {
+            ImGui::SetCursorPos(ImVec2(14, 14));
+            ImGui::TextDisabled("APPEARANCE");
+            ImGui::Spacing();
+            ImGui::Checkbox("Enable snowfall", &autoSnow);
+            ImGui::Checkbox("Show snow over the menu", &showSnowOnMenu);
+            ImGui::Checkbox("Enable menu particles", &particles);
+            ImGui::Spacing();
+            ImGui::SetNextItemWidth(300);
+            ImGui::SliderInt("Snowflake count", &snowCount, 0, 250);
+            ImGui::SetNextItemWidth(300);
+            ImGui::SliderFloat("Snow speed", &snowSpeed, 0.1f, 3.0f, "%.1fx");
+            ImGui::SetNextItemWidth(300);
+            ImGui::SliderFloat("Snow size", &snowSize, 0.3f, 2.5f, "%.1fx");
+            ImGui::SetNextItemWidth(300);
+            ImGui::SliderFloat("Snow wind", &snowWind, -2.0f, 2.0f, "%.2f");
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::Spacing();
+            ImGui::TextDisabled("ACCOUNT");
+            ImGui::Text("Signed in as: %s", g_accountUsername[0] ? g_accountUsername : "Unknown");
+            ImGui::TextDisabled("Authentication is handled securely by Cloudflare.");
+            ImGui::Spacing();
+            if (ImGui::Button("LOG OUT", ImVec2(150, 36))) {
+                SecureZeroMemory(g_authToken, sizeof(g_authToken));
+                SecureZeroMemory(g_accountUsername, sizeof(g_accountUsername));
+                g_authenticated = false;
+                g_loginUser[0] = 0; g_loginPassword[0] = 0;
+                strcpy_s(g_loginMessage, "Sign in to continue");
+            }
+        }
+        ImGui::EndChild();
     }
 
     void user_info() {
@@ -502,9 +573,9 @@ namespace render_ui {
         draw->AddRectFilled(ImVec2(pos.x + 9, pos.y + 486), ImVec2(pos.x + 152, pos.y + 523),
             IM_COL32(41, 41, 41, (int)(255 * ImGui::GetStyle().Alpha)), 5.0f);
         draw->AddText(ImVec2(pos.x + 49, pos.y + 488), IM_COL32(105,105,105,255), "(Frost-Cli)");
-        draw->AddText(ImVec2(pos.x + 49, pos.y + 503), IM_COL32(255,255,255,255), "Windows x64");
+        draw->AddText(ImVec2(pos.x + 49, pos.y + 503), IM_COL32(255,255,255,255), g_accountUsername[0] ? g_accountUsername : "Signed in");
         draw->AddCircleFilled(ImVec2(pos.x + 29, pos.y + 504), 12.0f, IM_COL32(174,139,148,255));
-        draw->AddText(ImVec2(pos.x + 25, pos.y + 497), IM_COL32(255,255,255,255), "F");
+        draw->AddText(ImVec2(pos.x + 25, pos.y + 497), IM_COL32(255,255,255,255), g_accountUsername[0] ? g_accountUsername : "F");
     }
 
     void Decoration() {
@@ -527,36 +598,33 @@ namespace render_ui {
         const ImVec2 display = ImGui::GetIO().DisplaySize;
         draw->AddRectFilled(ImVec2(0,0), display, IM_COL32(19,19,20,255));
         draw->AddRectFilled(ImVec2(0,0), ImVec2(display.x, 5), IM_COL32(235,235,238,255));
-        const ImVec2 panelSize(410, 360);
+        const ImVec2 panelSize(410, 390);
         const ImVec2 panelPos((display.x-panelSize.x)*0.5f,(display.y-panelSize.y)*0.5f);
-        draw->AddRectFilled(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y),
-            IM_COL32(29,29,31,255), 5.0f);
-        draw->AddRect(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y),
-            IM_COL32(68,68,72,255), 5.0f, 0, 1.0f);
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+28));
-        ImGui::PushFont(poppins);
-        ImGui::Text("FROST-CLI");
-        ImGui::PopFont();
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+58));
-        ImGui::TextDisabled("ACCOUNT AUTHENTICATION");
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+112));
-        ImGui::TextDisabled("USERNAME");
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+134));
-        ImGui::SetNextItemWidth(346);
+        draw->AddRectFilled(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y), IM_COL32(29,29,31,255), 5.0f);
+        draw->AddRect(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y), IM_COL32(68,68,72,255), 5.0f, 0, 1.0f);
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+24));
+        ImGui::PushFont(poppins); ImGui::Text("FROST-CLI"); ImGui::PopFont();
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+54));
+        ImGui::TextDisabled(g_registerMode ? "CREATE YOUR ACCOUNT" : "ACCOUNT AUTHENTICATION");
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+104)); ImGui::TextDisabled("USERNAME");
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+126)); ImGui::SetNextItemWidth(346);
         ImGui::InputText("##login_username",g_loginUser,sizeof(g_loginUser));
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+190));
-        ImGui::TextDisabled("PASSWORD");
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+212));
-        ImGui::SetNextItemWidth(346);
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+174)); ImGui::TextDisabled("PASSWORD");
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+196)); ImGui::SetNextItemWidth(346);
         ImGui::InputText("##login_password",g_loginPassword,sizeof(g_loginPassword),ImGuiInputTextFlags_Password);
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+274));
-        ImGui::SetNextItemWidth(346);
-        if (ImGui::Button("SUBMIT",ImVec2(346,38))) {
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+252)); ImGui::SetNextItemWidth(166);
+        if (ImGui::Button(g_registerMode ? "CREATE ACCOUNT" : "SUBMIT",ImVec2(166,38))) {
             if (!g_loginUser[0] || !g_loginPassword[0]) strcpy_s(g_loginMessage,"Enter your username and password");
+            else if (g_registerMode) { if (FrostRegisterRequest()) { g_registerMode=false; g_loginPassword[0]=0; } }
             else if (FrostLoginRequest()) g_authenticated=true;
         }
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+324));
-        ImGui::TextDisabled("%s",g_loginMessage);
+        ImGui::SameLine(0, 14);
+        if (ImGui::Button(g_registerMode ? "BACK TO LOGIN" : "CREATE ACCOUNT",ImVec2(166,38))) {
+            g_registerMode = !g_registerMode; g_loginPassword[0] = 0;
+            strcpy_s(g_loginMessage, g_registerMode ? "Choose a username and 12+ character password" : "Sign in to continue");
+        }
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+306)); ImGui::TextDisabled("%s",g_loginMessage);
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+340)); ImGui::TextDisabled("Secure sign-in powered by Cloudflare");
     }
 
     void Render() {
