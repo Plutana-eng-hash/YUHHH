@@ -279,93 +279,105 @@ static bool menuChecks[16] = { true, true, true, true, true, true, true, false, 
 static int menuCombo = 0;
 static int menuFov = 100, menuHit = 0, menuDamage = 20, menuOverride = 56;
 static int menuTab = 0;
-static const char* menuTabs[] = { "Legit Bot", "Rage Bot", "Anti-Aims", "Players", "World", "View", "Main", "Inventory", "Configs" };
-static void MenuPanel(const char* title, ImVec2 pos, ImVec2 size, const std::function<void()>& body) {
-    ImGui::SetCursorPos(pos);
-    ImGui::BeginChild(title, size, false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImVec2 p = ImGui::GetWindowPos();
-    dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), IM_COL32(32,32,32,255), 5.0f);
-    ImGui::SetCursorPos(ImVec2(10, 8));
-    ImGui::TextColored(ImVec4(.42f,.42f,.42f,1), "%s", title);
-    ImGui::SetCursorPos(ImVec2(10, 30));
-    ImGui::PushItemWidth(-12);
-    body();
-    ImGui::PopItemWidth();
-    ImGui::EndChild();
-}
-static bool particles = true;
-static float dpi_scale = 1.0f;
-static int m_tabs = 0;
-static bool sourceMenuVisible = true;
-static float open_alpha = 1.0f;
+static int menuTab = 0;
 
 namespace render_ui {
-    void rage_tab() {
+    static void SliderSetting(const char* label, const char* id, int* value, int minValue, int maxValue, const char* format = "%d") {
+        ImGui::TextDisabled("%s", label);
+        ImGui::SetNextItemWidth(284.0f);
+        ImGui::SliderInt(id, value, minValue, maxValue, format);
+        ImGui::Spacing();
+    }
+
+    static void ComboSetting(const char* label, const char* id, int* value, const char* const items[], int count) {
+        ImGui::TextDisabled("%s", label);
+        ImGui::SetNextItemWidth(284.0f);
+        ImGui::Combo(id, value, items, count);
+        ImGui::Spacing();
+    }
+
+    void legit_bot_tab() {
         ImGui::SetCursorPos(ImVec2(169, 38));
-        ImGui::MenuChild("Override config", ImVec2(320, 57));
+        ImGui::MenuChild("Aimbot", ImVec2(320, 218));
         {
-            const char* type[] = { "Auto Snipers (G3SG1, SCAR-20, SC...)", "Types", "Select" };
-            static int combo = 0;
-            ImGui::Combo(" ", &combo, type, IM_ARRAYSIZE(type));
-        }
-        ImGui::EndChild();
-
-        ImGui::SetCursorPos(ImVec2(169, 134));
-        ImGui::MenuChild("General", ImVec2(320, 240));
-        {
-            static bool active = true;
-            static bool inactive = false;
-            ImGui::Spacing();
-            ImGui::Checkbox("Enable Particles", &particles);
-            static int procent = 60;
-            ImGui::SliderInt("Fov", &procent, 0, 100, "%d%%");
-            ImGui::Checkbox("Autofire", &inactive);
-            ImGui::Checkbox("Autowall", &active);
-            ImGui::Checkbox("Silent aim", &active);
-            ImGui::Checkbox("Quick peek", &active);
-        }
-        ImGui::EndChild();
-
-        ImGui::SetCursorPos(ImVec2(169, 413));
-        ImGui::MenuChild("Exploits", ImVec2(320, 107));
-        {
-            static bool active = true;
-            ImGui::Spacing();
-            ImGui::Checkbox("Lag Peek", &active);
-            ImGui::Checkbox("Hide Shots", &active);
-            ImGui::Checkbox("Double Tab", &active);
+            ImGui::SetCursorPos(ImVec2(12, 12));
+            static bool enabled = true, aimKey = true, recoilControl = true, visibilityCheck = true;
+            static int fov = 60, smooth = 35;
+            ImGui::Checkbox("Enable legit bot", &enabled);
+            ImGui::Checkbox("Aim key", &aimKey);
+            ImGui::Checkbox("Visibility check", &visibilityCheck);
+            ImGui::Checkbox("Recoil control", &recoilControl);
+            SliderSetting("Field of view", "##legit_fov", &fov, 1, 180, "%d deg");
+            SliderSetting("Smoothness", "##legit_smooth", &smooth, 1, 100, "%d%%");
         }
         ImGui::EndChild();
 
         ImGui::SetCursorPos(ImVec2(505, 38));
-        ImGui::MenuChild("Accuracy", ImVec2(320, 286));
+        ImGui::MenuChild("Targeting", ImVec2(320, 218));
         {
-            static bool active = true;
-            const char* type[] = { "Type", "Types", "Select" };
-            static int combo = 0;
-            ImGui::Spacing();
-            ImGui::Checkbox("Automatic stop", &active);
-            ImGui::Combo("Combo", &combo, type, IM_ARRAYSIZE(type));
-            ImGui::Checkbox("Hitchance", &active);
-            static int procentw = 60;
-            ImGui::SliderInt("Hitchance value", &procentw, 0, 100, "%d%%");
-            static int procente = 20;
-            ImGui::SliderInt("Damage value", &procente, 0, 100, "%d%%");
-            static int procent = 56;
-            ImGui::SliderInt("Damage override value", &procent, 0, 100, "%d%%");
+            ImGui::SetCursorPos(ImVec2(12, 12));
+            static bool targetPlayers = true, targetVisibleOnly = true, teamCheck = true;
+            static int hitbox = 0, priority = 0;
+            const char* hitboxes[] = { "Closest point", "Head", "Neck", "Chest" };
+            const char* priorities[] = { "Crosshair distance", "Distance", "Lowest health" };
+            ImGui::Checkbox("Target players", &targetPlayers);
+            ImGui::Checkbox("Visible targets only", &targetVisibleOnly);
+            ImGui::Checkbox("Team check", &teamCheck);
+            ComboSetting("Hitbox", "##legit_hitbox", &hitbox, hitboxes, IM_ARRAYSIZE(hitboxes));
+            ComboSetting("Target priority", "##legit_priority", &priority, priorities, IM_ARRAYSIZE(priorities));
         }
         ImGui::EndChild();
 
-        ImGui::SetCursorPos(ImVec2(505, 363));
-        ImGui::MenuChild("Misc", ImVec2(320, 157));
+        ImGui::SetCursorPos(ImVec2(169, 275));
+        ImGui::MenuChild("Triggerbot", ImVec2(320, 215));
         {
-            static bool inactive = false;
-            static bool active = true;
-            ImGui::Spacing();
-            ImGui::Checkbox("Prefer a pont", &inactive);
-            ImGui::Checkbox("Prefer body aim", &active);
-            ImGui::Checkbox("ignore limbs when moving", &active);
+            ImGui::SetCursorPos(ImVec2(12, 12));
+            static bool triggerEnabled = false, triggerOnKey = true;
+            static int delay = 35, hitChance = 80;
+            ImGui::Checkbox("Enable triggerbot", &triggerEnabled);
+            ImGui::Checkbox("Require aim key", &triggerOnKey);
+            SliderSetting("Shot delay", "##trigger_delay", &delay, 0, 250, "%d ms");
+            SliderSetting("Hit chance", "##trigger_chance", &hitChance, 1, 100, "%d%%");
+        }
+        ImGui::EndChild();
+
+        ImGui::SetCursorPos(ImVec2(505, 275));
+        ImGui::MenuChild("Assist", ImVec2(320, 215));
+        {
+            ImGui::SetCursorPos(ImVec2(12, 12));
+            static bool autoFire = false, scopeOnly = false, ignoreSmoke = true;
+            static int reaction = 20;
+            ImGui::Checkbox("Automatic fire", &autoFire);
+            ImGui::Checkbox("Scoped weapons only", &scopeOnly);
+            ImGui::Checkbox("Ignore smoke", &ignoreSmoke);
+            SliderSetting("Reaction time", "##legit_reaction", &reaction, 0, 200, "%d ms");
+        }
+        ImGui::EndChild();
+    }
+
+    void players_tab() {
+        ImGui::SetCursorPos(ImVec2(169, 38));
+        ImGui::MenuChild("Player ESP", ImVec2(320, 218));
+        {
+            ImGui::SetCursorPos(ImVec2(12, 12));
+            static bool enabled = true, boxes = true, names = true, health = true, distance = false;
+            ImGui::Checkbox("Enable player visuals", &enabled);
+            ImGui::Checkbox("Bounding boxes", &boxes);
+            ImGui::Checkbox("Player names", &names);
+            ImGui::Checkbox("Health indicators", &health);
+            ImGui::Checkbox("Distance", &distance);
+        }
+        ImGui::EndChild();
+
+        ImGui::SetCursorPos(ImVec2(505, 38));
+        ImGui::MenuChild("Display", ImVec2(320, 218));
+        {
+            ImGui::SetCursorPos(ImVec2(12, 12));
+            static bool skeleton = false, snaplines = false, teammates = false, visibleOnly = true;
+            ImGui::Checkbox("Skeleton", &skeleton);
+            ImGui::Checkbox("Snaplines", &snaplines);
+            ImGui::Checkbox("Show teammates", &teammates);
+            ImGui::Checkbox("Visible players only", &visibleOnly);
         }
         ImGui::EndChild();
     }
@@ -400,32 +412,17 @@ namespace render_ui {
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 pos = ImGui::GetWindowPos();
         const ImU32 muted = IM_COL32(105, 105, 105, (int)(255 * ImGui::GetStyle().Alpha));
-        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 81), muted, "Aimbot");
-        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 210), muted, "Visuals");
-        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 348), muted, "Miscellaneous");
 
+        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 81), muted, "Aimbot");
         ImGui::SetCursorPos(ImVec2(13, 99));
-        if (ImGui::Rendertab("r", "Legit Bot", !m_tabs)) m_tabs = 0;
-        ImGui::SetCursorPos(ImVec2(13, 136));
-        if (ImGui::Rendertab("e", "Rage Bot", m_tabs == 1)) m_tabs = 1;
-        ImGui::SetCursorPos(ImVec2(13, 174));
-        if (ImGui::Rendertab("a", "Anti-Aims", m_tabs == 2)) m_tabs = 2;
-        ImGui::SetCursorPos(ImVec2(13, 228));
-        if (ImGui::Rendertab("x", "Players", m_tabs == 3)) m_tabs = 3;
-        ImGui::SetCursorPos(ImVec2(13, 266));
-        if (ImGui::Rendertab("w", "World", m_tabs == 4)) m_tabs = 4;
-        ImGui::SetCursorPos(ImVec2(13, 304));
-        if (ImGui::Rendertab("v", "View", m_tabs == 5)) m_tabs = 5;
-        ImGui::SetCursorPos(ImVec2(13, 369));
-        if (ImGui::Rendertab("z", "Main", m_tabs == 6)) m_tabs = 6;
-        ImGui::SetCursorPos(ImVec2(13, 407));
-        if (ImGui::Rendertab("s", "Inventory", m_tabs == 7)) m_tabs = 7;
-        ImGui::SetCursorPos(ImVec2(13, 445));
-        if (ImGui::Rendertab("c", "Configs", m_tabs == 8)) m_tabs = 8;
-        switch (m_tabs) {
-        case 0: rage_tab(); break;
-        case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8: break;
-        }
+        if (ImGui::Rendertab("l", "Legit Bot", menuTab == 0)) menuTab = 0;
+
+        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 190), muted, "Visuals");
+        ImGui::SetCursorPos(ImVec2(13, 208));
+        if (ImGui::Rendertab("p", "Players", menuTab == 1)) menuTab = 1;
+
+        if (menuTab == 0) legit_bot_tab();
+        else if (menuTab == 1) players_tab();
     }
 
     void user_info() {
