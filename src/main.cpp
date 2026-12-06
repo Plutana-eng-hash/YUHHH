@@ -168,12 +168,12 @@ static bool focusCommand = false;
 
 static void Theme() {
     ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding = 15.0f;
-    s.ChildRounding = 11.0f;
-    s.FrameRounding = 7.0f;
-    s.PopupRounding = 9.0f;
-    s.ScrollbarRounding = 9.0f;
-    s.GrabRounding = 7.0f;
+    s.WindowRounding = 0.0f;
+    s.ChildRounding = 0.0f;
+    s.FrameRounding = 0.0f;
+    s.PopupRounding = 0.0f;
+    s.ScrollbarRounding = 0.0f;
+    s.GrabRounding = 0.0f;
     s.WindowPadding = ImVec2(16, 15);
     s.FramePadding = ImVec2(10, 8);
     s.ItemSpacing = ImVec2(9, 9);
@@ -294,15 +294,15 @@ static void DrawUI() {
     ImGui::SetNextWindowPos(origin, ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(w,h), ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0,0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0,0,0,0));
     ImGui::Begin("##phobia_menu", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
     ImDrawList* draw = ImGui::GetWindowDrawList();
     ImVec2 p = ImGui::GetWindowPos();
-    draw->AddRectFilled(p, ImVec2(p.x+w,p.y+h), IM_COL32(26,26,26,255), 10.0f);
-    draw->AddRectFilled(p, ImVec2(p.x+161*scale,p.y+h), IM_COL32(32,32,32,255), 10.0f, ImDrawFlags_RoundCornersLeft);
-    draw->AddRect(p, ImVec2(p.x+w,p.y+h), IM_COL32(50,50,50,255), 10.0f);
+    draw->AddRectFilled(p, ImVec2(p.x+w,p.y+h), IM_COL32(26,26,26,255), 0.0f);
+    draw->AddRectFilled(p, ImVec2(p.x+161*scale,p.y+h), IM_COL32(32,32,32,255), 0.0f);
+    draw->AddRect(p, ImVec2(p.x+w,p.y+h), IM_COL32(50,50,50,255), 0.0f);
     draw->AddLine(ImVec2(p.x+161*scale,p.y+1),ImVec2(p.x+161*scale,p.y+h-1),IM_COL32(50,50,50,255),1.0f);
     auto S=[&](float v){return v*scale;};
     draw->AddText(ImVec2(p.x+S(24),p.y+S(26)),IM_COL32(110,110,110,255),"FROST");
@@ -314,7 +314,7 @@ static void DrawUI() {
     for(int i=0;i<9;i++){
         ImVec2 a(p.x+S(9),p.y+S(tabY[i]-2)), b(p.x+S(152),p.y+S(tabY[i]+29));
         if(menuTab==i) {
-            draw->AddRectFilled(a,b,IM_COL32(41,41,41,255),5);
+            draw->AddRectFilled(a,b,IM_COL32(41,41,41,255),0);
             draw->AddRectFilled(ImVec2(a.x,a.y+S(5)),ImVec2(a.x+S(2),b.y-S(5)),IM_COL32(174,139,148,255),2);
         }
         ImGui::SetCursorScreenPos(a);
@@ -323,7 +323,7 @@ static void DrawUI() {
         draw->AddText(ImVec2(a.x+S(14),a.y+S(8)), menuTab==i?IM_COL32(255,255,255,255):IM_COL32(115,115,115,255), menuTabs[i]);
     }
     draw->AddRectFilled(ImVec2(p.x+S(9),p.y+S(486)),ImVec2(p.x+S(152),p.y+S(523)),IM_COL32(41,41,41,255),5);
-    draw->AddRect(ImVec2(p.x+S(9),p.y+S(486)),ImVec2(p.x+S(152),p.y+S(523)),IM_COL32(50,50,50,255),5);
+    draw->AddRect(ImVec2(p.x+S(9),p.y+S(486)),ImVec2(p.x+S(152),p.y+S(523)),IM_COL32(50,50,50,255),0);
     draw->AddText(ImVec2(p.x+S(20),p.y+S(498)),IM_COL32(174,139,148,255),"F");
     draw->AddText(ImVec2(p.x+S(49),p.y+S(490)),IM_COL32(255,255,255,255),"Frost-Cli");
     draw->AddText(ImVec2(p.x+S(49),p.y+S(505)),IM_COL32(130,130,130,255),"Windows x64");
@@ -333,14 +333,14 @@ static void DrawUI() {
         ImGui::SetCursorPos(pos);
         ImGui::BeginChild(name, ImVec2(S(size.x),S(size.y)), false, ImGuiWindowFlags_NoScrollbar);
         ImDrawList* d=ImGui::GetWindowDrawList(); ImVec2 q=ImGui::GetWindowPos();
-        d->AddRectFilled(q,ImVec2(q.x+S(size.x),q.y+S(size.y)),IM_COL32(32,32,32,255),5);
-        d->AddRect(q,ImVec2(q.x+S(size.x),q.y+S(size.y)),IM_COL32(50,50,50,255),5);
+        d->AddRectFilled(q,ImVec2(q.x+S(size.x),q.y+S(size.y)),IM_COL32(32,32,32,255),0);
+        d->AddRect(q,ImVec2(q.x+S(size.x),q.y+S(size.y)),IM_COL32(50,50,50,255),0);
         ImGui::SetCursorPos(ImVec2(S(10),S(8))); ImGui::TextColored(ImVec4(.42f,.42f,.42f,1),"%s",name);
         ImGui::SetCursorPos(ImVec2(S(10),S(29))); ImGui::PushItemWidth(-S(18)); fn(); ImGui::PopItemWidth();
         ImGui::EndChild();
     };
     const char* types[]={"Types","Auto Snipers","Select"};
-    if(menuTab==0 || menuTab==1) {
+    if(menuTab==0) {
         panel("Override config",ImVec2(S(169),S(38)),ImVec2(320,57),[&](){ImGui::Combo("##override",&menuCombo,types,3);});
         panel("General",ImVec2(S(169),S(134)),ImVec2(320,240),[&](){
             ImGui::Checkbox("Enable Particles",&menuChecks[0]); ImGui::SliderInt("Fov",&menuFov,0,100,"%d%%");
@@ -358,16 +358,57 @@ static void DrawUI() {
         panel("Misc",ImVec2(S(505),S(363)),ImVec2(320,157),[&](){
             ImGui::Checkbox("Prefer a pont",&menuChecks[11]); ImGui::Checkbox("Prefer body aim",&menuChecks[12]); ImGui::Checkbox("ignore limbs when moving",&menuChecks[13]);
         });
-    } else {
-        panel(menuTabs[menuTab],ImVec2(S(169),S(38)),ImVec2(656,482),[&](){
-            ImGui::TextDisabled("Frost-Cli"); ImGui::Separator();
+    } else if(menuTab==6) {
+        panel("General",ImVec2(S(169),S(38)),ImVec2(320,240),[&](){
+            ImGui::TextDisabled("Interface"); ImGui::Checkbox("Show snowfall",&showSnowOnMenu);
             ImGui::Checkbox("Enable snowfall",&autoSnow);
-            ImGui::Checkbox("Show snow over menu",&showSnowOnMenu);
-            ImGui::SliderInt("Snow particles",&snowCount,0,300);
-            ImGui::SliderFloat("Snow speed",&snowSpeed,.1f,3.0f,"%.2fx");
-            ImGui::SliderFloat("Snow size",&snowSize,.3f,2.5f,"%.2fx");
+            ImGui::Checkbox("Start menu visible",&menuChecks[14]);
+            ImGui::Separator(); ImGui::TextDisabled("Snow appearance");
+            ImGui::SliderInt("Particle count",&snowCount,0,300);
+            ImGui::SliderFloat("Fall speed",&snowSpeed,.1f,3.0f,"%.2fx");
+            ImGui::SliderFloat("Flake size",&snowSize,.3f,2.5f,"%.2fx");
             ImGui::SliderFloat("Wind drift",&snowWind,-2.0f,2.0f,"%.2f");
+        });
+        panel("About",ImVec2(S(505),S(38)),ImVec2(320,240),[&](){
+            ImGui::Text("Frost-Cli"); ImGui::TextDisabled("Windows x64");
+            ImGui::Separator(); ImGui::TextWrapped("A compact desktop command workspace with an animated snowfall background.");
             if(ImGui::Button("Reset snow settings")){snowCount=105;snowSpeed=1;snowSize=1;snowWind=.35f;autoSnow=true;showSnowOnMenu=true;}
+        });
+    } else {
+        panel(menuTabs[menuTab],ImVec2(S(169),S(38)),ImVec2(320,240),[&](){
+            ImGui::TextDisabled("Options");
+            if(menuTab==1) {
+                ImGui::Checkbox("Enable advanced profile",&menuChecks[1]);
+                ImGui::Checkbox("Use alternate profile",&menuChecks[2]);
+                ImGui::SliderInt("Profile strength",&menuFov,0,100,"%d%%");
+            } else if(menuTab==2) {
+                ImGui::Checkbox("Show player labels",&menuChecks[3]);
+                ImGui::Checkbox("Highlight teammates",&menuChecks[4]);
+                ImGui::Checkbox("Show distance",&menuChecks[5]);
+            } else if(menuTab==3) {
+                ImGui::Checkbox("World indicators",&menuChecks[6]);
+                ImGui::Checkbox("Show item markers",&menuChecks[7]);
+                ImGui::Checkbox("Show objective markers",&menuChecks[8]);
+            } else if(menuTab==4) {
+                ImGui::Checkbox("Enable visual effects",&menuChecks[9]);
+                ImGui::Checkbox("Reduced motion",&menuChecks[10]);
+                ImGui::SliderFloat("Effect intensity",&snowSize,.3f,2.5f,"%.2fx");
+            } else if(menuTab==5) {
+                ImGui::Checkbox("Compact layout",&menuChecks[11]);
+                ImGui::Checkbox("Show status bar",&menuChecks[12]);
+                ImGui::Checkbox("Keep on top",&menuChecks[13]);
+            } else if(menuTab==7) {
+                ImGui::TextWrapped("Inventory panel"); ImGui::TextDisabled("No items loaded.");
+                ImGui::Button("Refresh");
+            } else if(menuTab==8) {
+                ImGui::TextWrapped("Configuration profiles");
+                ImGui::Button("Load default"); ImGui::SameLine(); ImGui::Button("Save current");
+            }
+        });
+        panel("Details",ImVec2(S(505),S(38)),ImVec2(320,240),[&](){
+            ImGui::TextDisabled("Frost-Cli");
+            ImGui::Separator();
+            ImGui::TextWrapped("These controls update the local interface preview only.");
         });
     }
     ImGui::End();
