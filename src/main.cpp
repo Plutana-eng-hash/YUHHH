@@ -327,11 +327,33 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     }
 
     LogStartup("Direct3D initialized; creating ImGui context.");
+    LogStartup("Checking Dear ImGui version.");
     IMGUI_CHECKVERSION();
+    LogStartup("Creating Dear ImGui context.");
     ImGui::CreateContext();
-    poppins = ImGui::GetIO().Fonts->Fonts[0];
-    font_icon = ImGui::GetIO().Fonts->Fonts[0];
+    if (!ImGui::GetCurrentContext()) {
+        LogStartup("ImGui::CreateContext returned without a current context.");
+        MessageBox(hwnd, _T("Dear ImGui failed to create its context."), _T("Frost-Cli startup error"), MB_ICONERROR | MB_OK);
+        CleanupDeviceD3D();
+        DestroyWindow(hwnd);
+        UnregisterClass(wc.lpszClassName, wc.hInstance);
+        return 1;
+    }
+    LogStartup("ImGui context created; reading font atlas.");
+    ImGuiIO& startupIO = ImGui::GetIO();
+    if (!startupIO.Fonts || startupIO.Fonts->Fonts.empty()) {
+        LogStartup("ImGui font atlas is missing its default font.");
+        ImGui::DestroyContext();
+        CleanupDeviceD3D();
+        DestroyWindow(hwnd);
+        UnregisterClass(wc.lpszClassName, wc.hInstance);
+        return 1;
+    }
+    poppins = startupIO.Fonts->Fonts[0];
+    font_icon = startupIO.Fonts->Fonts[0];
+    LogStartup("Default font assigned; applying Frost theme.");
     Theme();
+    LogStartup("Frost theme applied.");
 
     const bool win32BackendReady = ImGui_ImplWin32_Init(hwnd);
     const bool dx11BackendReady = win32BackendReady && ImGui_ImplDX11_Init(g_device, g_context);
