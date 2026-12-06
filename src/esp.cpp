@@ -184,6 +184,25 @@ bool Attach() {
     processId = pid;
     moduleBase = base;
     processHandle = handle;
+    const char* required[][2] = {
+        { "Instance", "ChildrenStart" }, { "Instance", "ChildrenEnd" },
+        { "Instance", "ClassDescriptor" }, { "Instance", "ClassName" },
+        { "Instance", "NameContainer" }, { "Instance", "Name" },
+        { "FakeDataModel", "Pointer" }, { "FakeDataModel", "RealDataModel" },
+        { "Workspace", "CurrentCamera" }, { "Camera", "Position" },
+        { "Camera", "Rotation" }, { "Camera", "FieldOfView" },
+        { "Player", "LocalPlayer" }, { "Player", "ModelInstance" },
+        { "BasePart", "Primitive" }, { "Primitive", "Position" },
+        { "Humanoid", "Health" }, { "Humanoid", "MaxHealth" }
+    };
+    for (const auto& item : required) {
+        if (!Off(item[0], item[1])) {
+            SetStatus(std::string("Missing offset: ") + item[0] + "::" + item[1]);
+            CloseHandle(processHandle);
+            processHandle = nullptr;
+            return false;
+        }
+    }
     u64 fakePointerOffset = Off("FakeDataModel", "Pointer");
     u64 realModelOffset = Off("FakeDataModel", "RealDataModel");
     if (!fakePointerOffset || !realModelOffset) {
@@ -236,7 +255,7 @@ bool WorldToScreen(Vec3 world, const CameraPose& camera, float& x, float& y) {
     f32 vz = Dot(relative, { camera.rotation[6], camera.rotation[7], camera.rotation[8] });
     f32 depth = -vz;
     if (!std::isfinite(depth) || depth < 0.05f) return false;
-    f32 tanHalf = std::tanf(camera.fov * 3.14159265358979323846f / 360.0f);
+    f32 tanHalf = std::tan(camera.fov * 3.14159265358979323846f / 360.0f);
     f32 aspect = static_cast<f32>(screenWidth) / static_cast<f32>(std::max(1, screenHeight));
     f32 nx = (vx / depth) / (tanHalf * aspect);
     f32 ny = (vy / depth) / tanHalf;
@@ -324,10 +343,7 @@ LRESULT CALLBACK OverlayProc(HWND window, UINT message, WPARAM wParam, LPARAM lP
 }
 
 void DrawOverlay(const std::vector<PlayerSnapshot>& players, const CameraPose& camera) {
-    if (!overlayWindow || !g_espOptions.enabled.load()) {
-        if (overlayWindow) InvalidateRect(overlayWindow, nullptr, TRUE);
-        return;
-    }
+    if (!overlayWindow) return;
     HDC dc = GetDC(overlayWindow);
     if (!dc) return;
     HDC memory = CreateCompatibleDC(dc);
@@ -349,7 +365,7 @@ void DrawOverlay(const std::vector<PlayerSnapshot>& players, const CameraPose& c
     HGDIOBJ previousFont = SelectObject(memory, font);
     HPEN linePen = CreatePen(PS_SOLID, 1, RGB(95, 190, 255));
     HGDIOBJ previousPen = SelectObject(memory, linePen);
-    for (const auto& player : players) {
+    if (g_espOptions.enabled.load()) for (const auto& player : players) {
         float headX = 0, headY = 0, rootX = 0, rootY = 0;
         if (!WorldToScreen(player.head, camera, headX, headY) || !WorldToScreen(player.root, camera, rootX, rootY)) continue;
         float distance = Length(Subtract(player.root, camera.position));
