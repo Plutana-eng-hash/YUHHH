@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <cstring>
+#include <functional>
 #include <ctime>
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
