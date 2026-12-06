@@ -446,9 +446,10 @@ namespace render_ui {
 
         // Paint the complete client area first. Square outer edges prevent the
         // color-keyed window from exposing dark strips along the bottom/right.
-        draw->AddRectFilled(pos, ImVec2(pos.x + 838.0f, pos.y + 535.0f),
+        const ImVec2 display = ImGui::GetIO().DisplaySize;
+        draw->AddRectFilled(pos, ImVec2(pos.x + display.x, pos.y + display.y),
             IM_COL32(26, 26, 26, alpha), 0.0f);
-        draw->AddRectFilled(pos, ImVec2(pos.x + 161.0f, pos.y + 535.0f),
+        draw->AddRectFilled(pos, ImVec2(pos.x + 161.0f, pos.y + display.y),
             IM_COL32(32, 32, 32, alpha), 0.0f);
         draw->AddText(poppins, 20.0f, ImVec2(pos.x + 23, pos.y + 27), IM_COL32(245,245,245,alpha), "FROST-CLI");
     }
@@ -456,11 +457,12 @@ namespace render_ui {
     void Render() {
         open_alpha = std::clamp(open_alpha + (2.0f * ImGui::GetIO().DeltaTime * (sourceMenuVisible ? 1.5f : -1.5f)), 0.0f, 1.0f);
         if (open_alpha <= 0.01f) return;
+        // The native HWND is already 838x535. Match the ImGui root window
+        // to the full DX11 client area; subtracting padding here clipped the
+        // right and bottom of the source menu and exposed the clear color.
         const ImVec2 display = ImGui::GetIO().DisplaySize;
-        const float scale = std::min(1.0f, std::min((display.x - 24.0f) / 838.0f, (display.y - 24.0f) / 535.0f));
-        const ImVec2 size(838.0f * scale, 535.0f * scale);
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+        ImGui::SetNextWindowSize(display, ImGuiCond_Always);
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, open_alpha);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0,0));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
