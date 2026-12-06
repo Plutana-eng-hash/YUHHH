@@ -163,31 +163,41 @@ static bool focusCommand = false;
 
 static void Theme() {
     ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding = 12; s.ChildRounding = 10; s.FrameRounding = 7;
-    s.PopupRounding = 8; s.ScrollbarRounding = 8; s.GrabRounding = 7;
-    s.WindowPadding = ImVec2(17, 15); s.FramePadding = ImVec2(10, 7);
-    s.ItemSpacing = ImVec2(8, 8); s.WindowBorderSize = 1; s.FrameBorderSize = 0;
-    s.Colors[ImGuiCol_WindowBg] = ImVec4(.025f, .055f, .105f, .88f);
+    s.WindowRounding = 16.0f;
+    s.ChildRounding = 12.0f;
+    s.FrameRounding = 8.0f;
+    s.PopupRounding = 10.0f;
+    s.ScrollbarRounding = 10.0f;
+    s.GrabRounding = 8.0f;
+    s.WindowPadding = ImVec2(18, 16);
+    s.FramePadding = ImVec2(11, 8);
+    s.ItemSpacing = ImVec2(9, 9);
+    s.ItemInnerSpacing = ImVec2(7, 6);
+    s.WindowBorderSize = 0.0f;
+    s.ChildBorderSize = 0.0f;
+    s.FrameBorderSize = 0.0f;
+    s.PopupBorderSize = 0.0f;
+    s.ScrollbarSize = 10.0f;
     ImVec4* c = s.Colors;
-    c[ImGuiCol_Text] = ImVec4(.86f,.93f,1,1);
-    c[ImGuiCol_TextDisabled] = ImVec4(.39f,.53f,.68f,1);
-    c[ImGuiCol_WindowBg] = ImVec4(.025f,.055f,.105f,.88f);
-    c[ImGuiCol_ChildBg] = ImVec4(.045f,.09f,.16f,.82f);
-    c[ImGuiCol_PopupBg] = ImVec4(.045f,.09f,.16f,.96f);
-    c[ImGuiCol_Border] = ImVec4(.13f,.27f,.42f,.5f);
-    c[ImGuiCol_FrameBg] = ImVec4(.07f,.14f,.23f,1);
-    c[ImGuiCol_FrameBgHovered] = ImVec4(.10f,.23f,.36f,1);
-    c[ImGuiCol_FrameBgActive] = ImVec4(.12f,.29f,.46f,1);
-    c[ImGuiCol_TitleBg] = ImVec4(.025f,.055f,.105f,1);
-    c[ImGuiCol_Button] = ImVec4(.10f,.32f,.55f,1);
-    c[ImGuiCol_ButtonHovered] = ImVec4(.14f,.43f,.70f,1);
-    c[ImGuiCol_ButtonActive] = ImVec4(.08f,.25f,.43f,1);
-    c[ImGuiCol_Header] = ImVec4(.08f,.25f,.40f,1);
-    c[ImGuiCol_HeaderHovered] = ImVec4(.11f,.35f,.54f,1);
-    c[ImGuiCol_CheckMark] = ImVec4(.36f,.78f,1,1);
+    c[ImGuiCol_Text] = ImVec4(.88f,.94f,1,1);
+    c[ImGuiCol_TextDisabled] = ImVec4(.43f,.56f,.70f,1);
+    c[ImGuiCol_WindowBg] = ImVec4(.025f,.055f,.105f,1);
+    c[ImGuiCol_ChildBg] = ImVec4(.045f,.085f,.145f,1);
+    c[ImGuiCol_PopupBg] = ImVec4(.035f,.075f,.13f,1);
+    c[ImGuiCol_Border] = ImVec4(.10f,.25f,.39f,0);
+    c[ImGuiCol_FrameBg] = ImVec4(.075f,.14f,.22f,1);
+    c[ImGuiCol_FrameBgHovered] = ImVec4(.10f,.22f,.34f,1);
+    c[ImGuiCol_FrameBgActive] = ImVec4(.12f,.29f,.45f,1);
+    c[ImGuiCol_Button] = ImVec4(.09f,.27f,.44f,1);
+    c[ImGuiCol_ButtonHovered] = ImVec4(.12f,.39f,.61f,1);
+    c[ImGuiCol_ButtonActive] = ImVec4(.08f,.23f,.38f,1);
+    c[ImGuiCol_Header] = ImVec4(.08f,.23f,.37f,1);
+    c[ImGuiCol_HeaderHovered] = ImVec4(.11f,.33f,.51f,1);
+    c[ImGuiCol_HeaderActive] = ImVec4(.10f,.29f,.46f,1);
+    c[ImGuiCol_CheckMark] = ImVec4(.40f,.80f,1,1);
     c[ImGuiCol_SliderGrab] = ImVec4(.25f,.66f,.95f,1);
-    c[ImGuiCol_SliderGrabActive] = ImVec4(.45f,.82f,1,1);
-    c[ImGuiCol_Separator] = ImVec4(.14f,.29f,.43f,.7f);
+    c[ImGuiCol_SliderGrabActive] = ImVec4(.48f,.83f,1,1);
+    c[ImGuiCol_Separator] = ImVec4(.13f,.27f,.41f,.8f);
 }
 static void AddLine(const std::string& s) { history.push_back(s); if (history.size() > 250) history.erase(history.begin()); }
 static void RunCommand() {
@@ -230,64 +240,135 @@ static void Panel(const char* title, const char* subtitle) {
 }
 static void DrawUI() {
     ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(0,0)); ImGui::SetNextWindowSize(io.DisplaySize);
-    ImGui::Begin("Frost-Cli", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
-        ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground);
-    ImGui::BeginChild("sidebar", ImVec2(168,0), true);
-    ImGui::TextColored(ImVec4(.45f,.80f,1,1), "* FROST");
-    ImGui::SameLine(); ImGui::TextDisabled("CLI");
-    ImGui::Spacing(); ImGui::TextDisabled("NAVIGATION"); ImGui::Spacing();
-    if (ImGui::Selectable("  Overview", activePage==0)) activePage=0;
-    if (ImGui::Selectable("  Terminal", activePage==1)) activePage=1;
-    if (ImGui::Selectable("  Settings", activePage==2)) activePage=2;
-    ImGui::SetCursorPosY(ImGui::GetWindowHeight()-66);
-    ImGui::Separator(); ImGui::TextColored(ImVec4(.35f,.72f,.98f,1), "●  SYSTEM READY");
+    const ImVec2 display = io.DisplaySize;
+
+    // Paint the actual rounded Frost surface inside the layered window. The
+    // pure-black pixels outside this shape are color-keyed transparent.
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    bg->AddRectFilled(ImVec2(2,2), ImVec2(display.x-2,display.y-2),
+        IM_COL32(7,18,34,255), 18.0f);
+    bg->AddRect(ImVec2(2,2), ImVec2(display.x-2,display.y-2),
+        IM_COL32(42,91,132,150), 18.0f, 0, 1.0f);
+
+    ImGui::SetNextWindowPos(ImVec2(0,0));
+    ImGui::SetNextWindowSize(display);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 18.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14,14));
+    ImGui::Begin("Frost-Cli##root", nullptr,
+        ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
+        ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground|
+        ImGuiWindowFlags_NoBringToFrontOnFocus);
+
+    // Header
+    ImGui::BeginChild("header", ImVec2(0,48), false,
+        ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::TextColored(ImVec4(.48f,.82f,1,1), "FROST");
+    ImGui::SameLine(70);
+    ImGui::TextDisabled("COMMAND WORKSPACE");
+    ImGui::SameLine(ImGui::GetWindowWidth()-88);
+    ImGui::TextColored(ImVec4(.36f,.82f,1,1), "● ONLINE");
+    ImGui::EndChild();
+    ImGui::Spacing();
+
+    // Navigation and page content
+    ImGui::BeginChild("sidebar", ImVec2(164,0), true);
+    ImGui::TextColored(ImVec4(.48f,.82f,1,1), "WORKSPACE");
+    ImGui::Spacing();
+    if (ImGui::Selectable("   Overview", activePage==0, 0, ImVec2(0,38))) activePage=0;
+    if (ImGui::Selectable("   Terminal", activePage==1, 0, ImVec2(0,38))) activePage=1;
+    if (ImGui::Selectable("   Settings", activePage==2, 0, ImVec2(0,38))) activePage=2;
+    ImGui::SetCursorPosY(ImGui::GetWindowHeight()-76);
+    ImGui::Separator();
+    ImGui::TextColored(ImVec4(.38f,.78f,1,1), "●  READY");
     ImGui::TextDisabled("Frost-Cli 1.0.0");
     ImGui::EndChild();
+
     ImGui::SameLine();
-    ImGui::BeginChild("content", ImVec2(0,0), false);
-    ImGui::TextDisabled("FROST  /  WORKSPACE");
-    ImGui::SameLine(ImGui::GetWindowWidth()-94); ImGui::TextColored(ImVec4(.35f,.78f,1,1), "● ONLINE");
-    ImGui::Spacing();
+    ImGui::BeginChild("page", ImVec2(0,0), false);
     if (activePage==0) {
-        ImGui::Text("Welcome to Frost-Cli"); ImGui::TextDisabled("A cleaner command experience, wrapped in winter.");
-        ImGui::Spacing(); ImGui::Spacing();
-        ImGui::BeginChild("hero", ImVec2(0,126), true);
-        ImGui::TextColored(ImVec4(.53f,.83f,1,1), "*  FROST-CLI");
-        ImGui::SetWindowFontScale(1.35f); ImGui::Text("Stay cool. Get things done."); ImGui::SetWindowFontScale(1.f);
-        ImGui::TextDisabled("Your lightweight desktop command hub.");
-        ImGui::Spacing(); if (ImGui::Button("Open terminal", ImVec2(145,34))) activePage=1;
+        ImGui::TextDisabled("OVERVIEW  /  HOME");
+        ImGui::Spacing();
+        ImGui::Text("Welcome to Frost-Cli");
+        ImGui::TextDisabled("A calm, compact command workspace.");
+        ImGui::Spacing();
+        ImGui::BeginChild("welcome-card", ImVec2(0,142), true);
+        ImGui::TextColored(ImVec4(.50f,.83f,1,1), "FROST-CLI");
+        ImGui::SetWindowFontScale(1.25f);
+        ImGui::Text("A clearer way to work.");
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::TextDisabled("Quick access to your local tools and commands.");
+        ImGui::Spacing();
+        if (ImGui::Button("Open terminal", ImVec2(142,34))) activePage=1;
         ImGui::EndChild();
         ImGui::Spacing();
         ImGui::Columns(2, nullptr, false);
-        ImGui::BeginChild("stat1", ImVec2(0,90), true); ImGui::TextDisabled("VERSION"); ImGui::Text("1.0.0"); ImGui::EndChild();
+        ImGui::BeginChild("version-card", ImVec2(0,82), true);
+        ImGui::TextDisabled("VERSION");
+        ImGui::Text("1.0.0");
+        ImGui::EndChild();
         ImGui::NextColumn();
-        ImGui::BeginChild("stat2", ImVec2(0,90), true); ImGui::TextDisabled("SNOWFALL"); ImGui::TextColored(ImVec4(.45f,.8f,1,1), "%s", autoSnow ? "ACTIVE" : "PAUSED"); ImGui::EndChild();
+        ImGui::BeginChild("snow-card", ImVec2(0,82), true);
+        ImGui::TextDisabled("SNOWFALL");
+        ImGui::TextColored(ImVec4(.48f,.82f,1,1), "%s", autoSnow ? "ACTIVE" : "PAUSED");
+        ImGui::EndChild();
         ImGui::Columns(1);
-        ImGui::Spacing(); Panel("Quick start", "Try a command in the terminal");
+        ImGui::Spacing();
+        ImGui::Text("QUICK COMMANDS");
         if (ImGui::Button("help")) { activePage=1; strcpy_s(command,"help"); focusCommand=true; }
-        ImGui::SameLine(); if (ImGui::Button("about")) { activePage=1; strcpy_s(command,"about"); focusCommand=true; }
-        ImGui::SameLine(); if (ImGui::Button("time")) { activePage=1; strcpy_s(command,"time"); focusCommand=true; }
+        ImGui::SameLine();
+        if (ImGui::Button("about")) { activePage=1; strcpy_s(command,"about"); focusCommand=true; }
+        ImGui::SameLine();
+        if (ImGui::Button("time")) { activePage=1; strcpy_s(command,"time"); focusCommand=true; }
     } else if (activePage==1) {
-        Panel("Terminal", "Built-in local commands - no arbitrary shell execution");
-        ImGui::BeginChild("output", ImVec2(0,-55), true);
+        ImGui::TextDisabled("WORKSPACE  /  TERMINAL");
+        ImGui::Spacing();
+        ImGui::Text("Terminal");
+        ImGui::TextDisabled("Built-in commands only. No arbitrary shell execution.");
+        ImGui::Spacing();
+        ImGui::BeginChild("output", ImVec2(0,-54), true);
         for (const auto& line : history) ImGui::TextWrapped("%s", line.c_str());
         if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()-8) ImGui::SetScrollHereY(1.f);
         ImGui::EndChild();
-        ImGui::SetNextItemWidth(-90);
+        ImGui::SetNextItemWidth(-88);
         if (focusCommand) { ImGui::SetKeyboardFocusHere(); focusCommand=false; }
         bool enter = ImGui::InputText("##command", command, sizeof(command), ImGuiInputTextFlags_EnterReturnsTrue);
-        ImGui::SameLine(); if (ImGui::Button("Run", ImVec2(78,0)) || enter) RunCommand();
+        ImGui::SameLine();
+        if (ImGui::Button("Run", ImVec2(78,0)) || enter) RunCommand();
     } else {
-        Panel("Settings", "Tune the atmosphere");
-        ImGui::Text("Visual effects"); ImGui::Checkbox("Enable snowfall", &autoSnow);
-        ImGui::SliderInt("Snow density", &snowCount, 15, 220);
-        ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
-        ImGui::Text("Appearance"); ImGui::TextDisabled("Frost blue · midnight navy · ice highlights");
-        ImGui::Spacing(); ImGui::Text("About"); ImGui::TextWrapped("Frost-Cli is a lightweight ImGui desktop shell with a built-in safe command palette.");
+        ImGui::TextDisabled("PREFERENCES  /  SETTINGS");
+        ImGui::Spacing();
+        ImGui::Text("Settings");
+        ImGui::TextDisabled("Personalize the look and feel of Frost-Cli.");
+        ImGui::Spacing();
+        ImGui::BeginChild("effects-card", ImVec2(0,174), true);
+        ImGui::TextColored(ImVec4(.50f,.83f,1,1), "VISUAL EFFECTS");
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::Checkbox("Enable snowfall", &autoSnow);
+        ImGui::Spacing();
+        ImGui::Text("Snow density");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::SliderInt("##snow-density", &snowCount, 15, 220, "%d flakes");
+        ImGui::TextDisabled("Controls how many snow particles appear in the background.");
+        ImGui::EndChild();
+        ImGui::Spacing();
+        ImGui::BeginChild("appearance-card", ImVec2(0,104), true);
+        ImGui::TextColored(ImVec4(.50f,.83f,1,1), "APPEARANCE");
+        ImGui::Separator();
+        ImGui::Text("Midnight navy");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(.43f,.79f,1,1), "● Ice blue");
+        ImGui::TextDisabled("Frost's blue theme is always enabled.");
+        ImGui::EndChild();
+        ImGui::Spacing();
+        ImGui::BeginChild("about-card", ImVec2(0,78), true);
+        ImGui::TextColored(ImVec4(.50f,.83f,1,1), "ABOUT");
+        ImGui::TextDisabled("Frost-Cli 1.0.0  ·  Lightweight desktop command workspace");
+        ImGui::EndChild();
     }
     ImGui::EndChild();
     ImGui::End();
+    ImGui::PopStyleVar(2);
 }
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     SetUnhandledExceptionFilter(FrostUnhandledException);
@@ -317,7 +398,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         return 1;
     }
 
-    SetLayeredWindowAttributes(hwnd, 0, 238, LWA_ALPHA);
+    // Color-key only the unused black pixels around the rounded menu surface.
+    // This avoids the solid black rectangular backing and visible window edge.
+    SetLayeredWindowAttributes(hwnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
     LogStartup("Window created; initializing Direct3D.");
     if (!CreateDeviceD3D(hwnd)) {
         LogStartup("Direct3D initialization failed.");
@@ -432,7 +515,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         DrawUI();
         ImGui::Render();
 
-        const float clear[4] = { 0.f, 0.f, 0.f, 0.f };
+        const float clear[4] = { 0.f, 0.f, 0.f, 1.f };
         g_context->OMSetRenderTargets(1, &g_renderTarget, nullptr);
         g_context->ClearRenderTargetView(g_renderTarget, clear);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
