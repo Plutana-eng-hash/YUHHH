@@ -325,9 +325,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
             const bool insertDown = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
             if (insertDown && !g_insertWasDown) {
                 g_menuVisible = true;
-                ShowWindow(hwnd, SW_SHOWNA);
+                ShowWindow(hwnd, SW_SHOW);
                 SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, GetSystemMetrics(SM_CXSCREEN),
-                    GetSystemMetrics(SM_CYSCREEN), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    GetSystemMetrics(SM_CYSCREEN), SWP_SHOWWINDOW);
+                SetForegroundWindow(hwnd);
             }
             g_insertWasDown = insertDown;
             Sleep(10);
