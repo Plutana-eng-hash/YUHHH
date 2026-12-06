@@ -265,6 +265,7 @@ static void Panel(const char* title, const char* subtitle) {
 }
 static void DrawUI() {
     // Use the actual Dear ImGui Demo window shipped in the user's ZIP.
+    // Its full widget, layout, table, popup, and settings examples are preserved.
     // Force it into the overlay's client area instead of its demo default
     // position (which assumes a much larger desktop viewport).
     const ImVec2 display = ImGui::GetIO().DisplaySize;
