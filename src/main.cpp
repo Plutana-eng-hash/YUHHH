@@ -183,6 +183,9 @@ static FrostOffsetData EnsureLatestOffsets() {
     return LoadCachedOffsets(offsetsFile);
 }
 static FrostOffsetData g_offsets;
+static uintptr_t GetOffset(const char* className, const char* fieldName) {
+    return g_offsets.Get(className, fieldName);
+}
 
 static ID3D11Device* g_device = nullptr;
 static ID3D11DeviceContext* g_context = nullptr;
