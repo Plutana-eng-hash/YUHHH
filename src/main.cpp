@@ -281,7 +281,9 @@ static bool menuChecks[16] = { true, true, true, true, true, true, true, false, 
 static int menuCombo = 0;
 static int menuFov = 100, menuHit = 0, menuDamage = 20, menuOverride = 56;
 static int menuTab = 0;
-static int menuTab = 0;
+static bool particles = false;
+static float open_alpha = 1.0f;
+static bool sourceMenuVisible = true;
 
 
 static bool g_authenticated = false;
