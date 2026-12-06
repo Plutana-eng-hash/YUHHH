@@ -165,15 +165,15 @@ static void Theme() {
     ImGuiStyle& s = ImGui::GetStyle();
     s.WindowRounding = 12; s.ChildRounding = 10; s.FrameRounding = 7;
     s.PopupRounding = 8; s.ScrollbarRounding = 8; s.GrabRounding = 7;
-    s.WindowPadding = ImVec2(22, 20); s.FramePadding = ImVec2(12, 8);
-    s.Colors[ImGuiCol_WindowBg].w = 0.0f;
-    s.ItemSpacing = ImVec2(10, 10); s.WindowBorderSize = 0; s.FrameBorderSize = 0;
+    s.WindowPadding = ImVec2(17, 15); s.FramePadding = ImVec2(10, 7);
+    s.ItemSpacing = ImVec2(8, 8); s.WindowBorderSize = 1; s.FrameBorderSize = 0;
+    s.Colors[ImGuiCol_WindowBg] = ImVec4(.025f, .055f, .105f, .88f);
     ImVec4* c = s.Colors;
     c[ImGuiCol_Text] = ImVec4(.86f,.93f,1,1);
     c[ImGuiCol_TextDisabled] = ImVec4(.39f,.53f,.68f,1);
-    c[ImGuiCol_WindowBg] = ImVec4(.025f,.055f,.105f,1);
-    c[ImGuiCol_ChildBg] = ImVec4(.045f,.09f,.16f,1);
-    c[ImGuiCol_PopupBg] = ImVec4(.045f,.09f,.16f,1);
+    c[ImGuiCol_WindowBg] = ImVec4(.025f,.055f,.105f,.88f);
+    c[ImGuiCol_ChildBg] = ImVec4(.045f,.09f,.16f,.82f);
+    c[ImGuiCol_PopupBg] = ImVec4(.045f,.09f,.16f,.96f);
     c[ImGuiCol_Border] = ImVec4(.13f,.27f,.42f,.5f);
     c[ImGuiCol_FrameBg] = ImVec4(.07f,.14f,.23f,1);
     c[ImGuiCol_FrameBgHovered] = ImVec4(.10f,.23f,.36f,1);
@@ -211,8 +211,6 @@ static void RunCommand() {
 static void Snowfall() {
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     ImVec2 size = ImGui::GetIO().DisplaySize;
-    // Avoid the DXGI + layered-window color-key path that can render fully invisible on some systems.
-    draw->AddRectFilled(ImVec2(0, 0), size, IM_COL32(5, 12, 25, 255));
     if (flakes.size() != (size_t)snowCount) {
         flakes.resize(snowCount);
         for (auto& f : flakes) { f.p = ImVec2((float)(rand()%((int)size.x+1)), (float)(rand()%((int)size.y+1))); f.speed = 18.f + (rand()%55); f.radius = 1.f + (rand()%20)/10.f; f.drift = -8.f + (rand()%16); }
@@ -235,28 +233,28 @@ static void DrawUI() {
     ImGui::SetNextWindowPos(ImVec2(0,0)); ImGui::SetNextWindowSize(io.DisplaySize);
     ImGui::Begin("Frost-Cli", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
         ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground);
-    ImGui::BeginChild("sidebar", ImVec2(205,0), true);
-    ImGui::TextColored(ImVec4(.45f,.80f,1,1), "* FROST");
+    ImGui::BeginChild("sidebar", ImVec2(168,0), true);
+    ImGui::TextColored(ImVec4(.45f,.80f,1,1), "❄  FROST");
     ImGui::SameLine(); ImGui::TextDisabled("CLI");
-    ImGui::Spacing(); ImGui::TextDisabled("WORKSPACE"); ImGui::Spacing();
-    if (ImGui::Selectable("  [ ]  Overview", activePage==0)) activePage=0;
-    if (ImGui::Selectable("  >_  Terminal", activePage==1)) activePage=1;
-    if (ImGui::Selectable("  (*)  Settings", activePage==2)) activePage=2;
-    ImGui::SetCursorPosY(ImGui::GetWindowHeight()-76);
+    ImGui::Spacing(); ImGui::TextDisabled("NAVIGATION"); ImGui::Spacing();
+    if (ImGui::Selectable("  Overview", activePage==0)) activePage=0;
+    if (ImGui::Selectable("  Terminal", activePage==1)) activePage=1;
+    if (ImGui::Selectable("  Settings", activePage==2)) activePage=2;
+    ImGui::SetCursorPosY(ImGui::GetWindowHeight()-66);
     ImGui::Separator(); ImGui::TextColored(ImVec4(.35f,.72f,.98f,1), "●  SYSTEM READY");
     ImGui::TextDisabled("Frost-Cli 1.0.0");
     ImGui::EndChild();
     ImGui::SameLine();
     ImGui::BeginChild("content", ImVec2(0,0), false);
-    ImGui::TextDisabled("FROST / WINTER WORKSPACE");
-    ImGui::SameLine(ImGui::GetWindowWidth()-105); ImGui::TextColored(ImVec4(.35f,.78f,1,1), "● ONLINE");
+    ImGui::TextDisabled("FROST  /  WORKSPACE");
+    ImGui::SameLine(ImGui::GetWindowWidth()-94); ImGui::TextColored(ImVec4(.35f,.78f,1,1), "● ONLINE");
     ImGui::Spacing();
     if (activePage==0) {
         ImGui::Text("Welcome to Frost-Cli"); ImGui::TextDisabled("A cleaner command experience, wrapped in winter.");
         ImGui::Spacing(); ImGui::Spacing();
-        ImGui::BeginChild("hero", ImVec2(0,145), true);
+        ImGui::BeginChild("hero", ImVec2(0,126), true);
         ImGui::TextColored(ImVec4(.53f,.83f,1,1), "*  FROST-CLI");
-        ImGui::SetWindowFontScale(1.65f); ImGui::Text("Stay cool. Get things done."); ImGui::SetWindowFontScale(1.f);
+        ImGui::SetWindowFontScale(1.35f); ImGui::Text("Stay cool. Get things done."); ImGui::SetWindowFontScale(1.f);
         ImGui::TextDisabled("Your lightweight desktop command hub.");
         ImGui::Spacing(); if (ImGui::Button("Open terminal", ImVec2(145,34))) activePage=1;
         ImGui::EndChild();
@@ -304,10 +302,14 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
 
     const int screenW = GetSystemMetrics(SM_CXSCREEN);
     const int screenH = GetSystemMetrics(SM_CYSCREEN);
+    const int menuW = 820;
+    const int menuH = 560;
+    const int menuX = (screenW - menuW) / 2;
+    const int menuY = (screenH - menuH) / 2;
     HWND hwnd = CreateWindowEx(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
         wc.lpszClassName, _T("Frost-Cli"),
-        WS_POPUP, 0, 0, screenW, screenH, nullptr, nullptr, wc.hInstance, nullptr);
+        WS_POPUP, menuX, menuY, menuW, menuH, nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd) {
         LogStartup("CreateWindowEx failed.");
         MessageBox(nullptr, _T("Could not create the Frost-Cli overlay window."), _T("Frost-Cli startup error"), MB_ICONERROR | MB_OK);
@@ -315,6 +317,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         return 1;
     }
 
+    SetLayeredWindowAttributes(hwnd, 0, 238, LWA_ALPHA);
     LogStartup("Window created; initializing Direct3D.");
     if (!CreateDeviceD3D(hwnd)) {
         LogStartup("Direct3D initialization failed.");
@@ -387,12 +390,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     g_imguiReady = true;
     LogStartup("ImGui initialized; showing window.");
 
-    if (!RegisterHotKey(hwnd, 1, MOD_NOREPEAT, VK_INSERT)) {
-        // Fallback polling below still supports Insert if Windows cannot register the hotkey.
-        AddLine("Insert hotkey registration unavailable; using keyboard polling fallback.");
-    }
-
-    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, screenW, screenH, SWP_SHOWWINDOW);
+    // Poll Insert once per message-loop iteration. Mixing RegisterHotKey with
+    // GetAsyncKeyState caused two independent toggle paths and visible flash/reopen races.
+    SetWindowPos(hwnd, HWND_TOPMOST, menuX, menuY, menuW, menuH, SWP_SHOWWINDOW);
     ShowWindow(hwnd, SW_SHOW);
     SetForegroundWindow(hwnd);
     UpdateWindow(hwnd);
@@ -406,17 +406,21 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         }
         if (!g_running) break;
 
-        // Keep the message loop alive while hidden so the global hotkey still works.
-        if (!g_menuVisible) {
-            const bool insertDown = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
-            if (insertDown && !g_insertWasDown) {
-                g_menuVisible = true;
+        // One edge-triggered Insert handler for both visible and hidden states.
+        // A held key can only toggle once; key-up rearms the next press.
+        const bool insertDown = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
+        if (insertDown && !g_insertWasDown) {
+            g_menuVisible = !g_menuVisible;
+            if (g_menuVisible) {
                 ShowWindow(hwnd, SW_SHOW);
-                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, GetSystemMetrics(SM_CXSCREEN),
-                    GetSystemMetrics(SM_CYSCREEN), SWP_SHOWWINDOW);
+                SetWindowPos(hwnd, HWND_TOPMOST, menuX, menuY, menuW, menuH, SWP_SHOWWINDOW);
                 SetForegroundWindow(hwnd);
+            } else {
+                ShowWindow(hwnd, SW_HIDE);
             }
-            g_insertWasDown = insertDown;
+        }
+        g_insertWasDown = insertDown;
+        if (!g_menuVisible) {
             Sleep(10);
             continue;
         }
@@ -428,22 +432,15 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         DrawUI();
         ImGui::Render();
 
-        const float clear[4] = { 0.f, 0.f, 0.f, 1.f };
+        const float clear[4] = { 0.f, 0.f, 0.f, 0.f };
         g_context->OMSetRenderTargets(1, &g_renderTarget, nullptr);
         g_context->ClearRenderTargetView(g_renderTarget, clear);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
         g_swapChain->Present(1, 0);
 
-        const bool insertDown = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
-        if (insertDown && !g_insertWasDown) {
-            g_menuVisible = false;
-            ShowWindow(hwnd, SW_HIDE);
-        }
-        g_insertWasDown = insertDown;
     }
 
     LogStartup("Render loop ended; shutting down.");
-    UnregisterHotKey(hwnd, 1);
     g_imguiReady = false;
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
