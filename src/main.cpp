@@ -388,8 +388,10 @@ namespace render_ui {
                 particle_target_pos[i].x = (float)(rand() % (int)std::max(1.0f, screen_size.x));
                 particle_target_pos[i].y = screen_size.y * 2.0f;
             }
-            particle_pos[i] = ImLerp(particle_pos[i], particle_target_pos[i],
-                ImGui::GetIO().DeltaTime * (particle_speed[i] / 60.0f));
+            const float particle_lerp = std::clamp(ImGui::GetIO().DeltaTime * (particle_speed[i] / 60.0f), 0.0f, 1.0f);
+            particle_pos[i] = ImVec2(
+                particle_pos[i].x + (particle_target_pos[i].x - particle_pos[i].x) * particle_lerp,
+                particle_pos[i].y + (particle_target_pos[i].y - particle_pos[i].y) * particle_lerp);
             if (particle_pos[i].y > screen_size.y) particle_pos[i] = ImVec2(0, 0);
             ImGui::GetWindowDrawList()->AddCircleFilled(particle_pos[i], particle_radius[i],
                 IM_COL32(174, 139, 148, 128));
@@ -457,7 +459,7 @@ namespace render_ui {
     }
 
     void Render() {
-        open_alpha = ImClamp(open_alpha + (2.0f * ImGui::GetIO().DeltaTime * (sourceMenuVisible ? 1.5f : -1.5f)), 0.0f, 1.0f);
+        open_alpha = std::clamp(open_alpha + (2.0f * ImGui::GetIO().DeltaTime * (sourceMenuVisible ? 1.5f : -1.5f)), 0.0f, 1.0f);
         if (open_alpha <= 0.01f) return;
         const ImVec2 display = ImGui::GetIO().DisplaySize;
         const float scale = std::min(1.0f, std::min((display.x - 24.0f) / 838.0f, (display.y - 24.0f) / 535.0f));
