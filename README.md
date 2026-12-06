@@ -19,7 +19,7 @@ Requirements: Windows 10/11, Visual Studio 2022 C++ workload, and CMake 3.20+.
 ```powershell
 cmake -S . -B build -A x64
 cmake --build build --config Release
-`.\\build\\Release\\Frost-Cli.exe
+.\build\Release\Frost-Cli.exe
 ```
 
 ## GitHub Actions
