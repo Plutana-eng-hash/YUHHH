@@ -263,16 +263,115 @@ static void Panel(const char* title, const char* subtitle) {
     ImGui::TextDisabled("%s", subtitle);
     ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
 }
+static bool menuChecks[16] = { true, true, true, true, true, true, true, false, true, true, true, false, true, true, false, true };
+static int menuCombo = 0;
+static int menuFov = 100, menuHit = 0, menuDamage = 20, menuOverride = 56;
+static int menuTab = 0;
+static const char* menuTabs[] = { "Legit Bot", "Rage Bot", "Anti-Aims", "Players", "World", "View", "Main", "Inventory", "Configs" };
+static void MenuPanel(const char* title, ImVec2 pos, ImVec2 size, const std::function<void()>& body) {
+    ImGui::SetCursorPos(pos);
+    ImGui::BeginChild(title, size, false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImVec2 p = ImGui::GetWindowPos();
+    dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), IM_COL32(32,32,32,255), 5.0f);
+    dl->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), IM_COL32(50,50,50,255), 5.0f);
+    ImGui::SetCursorPos(ImVec2(10, 8));
+    ImGui::TextColored(ImVec4(.42f,.42f,.42f,1), "%s", title);
+    ImGui::SetCursorPos(ImVec2(10, 30));
+    ImGui::PushItemWidth(-12);
+    body();
+    ImGui::PopItemWidth();
+    ImGui::EndChild();
+}
 static void DrawUI() {
-    // Use the actual Dear ImGui Demo window shipped in the user's ZIP.
-    // Its full widget, layout, table, popup, and settings examples are preserved.
-    // Force it into the overlay's client area instead of its demo default
-    // position (which assumes a much larger desktop viewport).
+    // Port of the original menu in Ch1nChun/ImGuiMenu-s, 8/menu phobia.
+    // Preserve its 838x535 proportions, sidebar, panel coordinates and rose accent.
     const ImVec2 display = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowPos(ImVec2(14.0f, 14.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(std::max(300.0f, display.x - 28.0f),
-        std::max(300.0f, display.y - 28.0f)), ImGuiCond_Always);
-    ImGui::ShowDemoWindow();
+    const float scale = std::min(1.0f, std::min((display.x - 24.0f) / 838.0f, (display.y - 24.0f) / 535.0f));
+    const float w = 838.0f * scale, h = 535.0f * scale;
+    const ImVec2 origin((display.x-w)*.5f, (display.y-h)*.5f);
+    ImGui::SetNextWindowPos(origin, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(w,h), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0,0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0,0,0,0));
+    ImGui::Begin("##phobia_menu", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    ImVec2 p = ImGui::GetWindowPos();
+    draw->AddRectFilled(p, ImVec2(p.x+w,p.y+h), IM_COL32(26,26,26,255), 10.0f);
+    draw->AddRectFilled(p, ImVec2(p.x+161*scale,p.y+h), IM_COL32(32,32,32,255), 10.0f, ImDrawFlags_RoundCornersLeft);
+    draw->AddRect(p, ImVec2(p.x+w,p.y+h), IM_COL32(50,50,50,255), 10.0f);
+    draw->AddLine(ImVec2(p.x+161*scale,p.y+1),ImVec2(p.x+161*scale,p.y+h-1),IM_COL32(50,50,50,255),1.0f);
+    auto S=[&](float v){return v*scale;};
+    draw->AddText(ImVec2(p.x+S(24),p.y+S(26)),IM_COL32(110,110,110,255),"FROST");
+    draw->AddText(ImVec2(p.x+S(24),p.y+S(49)),IM_COL32(174,139,148,255),"CLI");
+    const char* groups[]={"Aimbot","Visuals","Miscellaneous"};
+    const float groupY[]={81,210,348};
+    for(int i=0;i<3;i++) draw->AddText(ImVec2(p.x+S(13),p.y+S(groupY[i])),IM_COL32(105,105,105,255),groups[i]);
+    const float tabY[]={99,136,174,228,266,304,369,407,445};
+    for(int i=0;i<9;i++){
+        ImVec2 a(p.x+S(9),p.y+S(tabY[i]-2)), b(p.x+S(152),p.y+S(tabY[i]+29));
+        if(menuTab==i) {
+            draw->AddRectFilled(a,b,IM_COL32(41,41,41,255),5);
+            draw->AddRectFilled(ImVec2(a.x,a.y+S(5)),ImVec2(a.x+S(2),b.y-S(5)),IM_COL32(174,139,148,255),2);
+        }
+        ImGui::SetCursorScreenPos(a);
+        ImGui::InvisibleButton(menuTabs[i],ImVec2(S(143),S(31)));
+        if(ImGui::IsItemClicked()) menuTab=i;
+        draw->AddText(ImVec2(a.x+S(14),a.y+S(8)), menuTab==i?IM_COL32(255,255,255,255):IM_COL32(115,115,115,255), menuTabs[i]);
+    }
+    draw->AddRectFilled(ImVec2(p.x+S(9),p.y+S(486)),ImVec2(p.x+S(152),p.y+S(523)),IM_COL32(41,41,41,255),5);
+    draw->AddRect(ImVec2(p.x+S(9),p.y+S(486)),ImVec2(p.x+S(152),p.y+S(523)),IM_COL32(50,50,50,255),5);
+    draw->AddText(ImVec2(p.x+S(20),p.y+S(498)),IM_COL32(174,139,148,255),"F");
+    draw->AddText(ImVec2(p.x+S(49),p.y+S(490)),IM_COL32(255,255,255,255),"Frost-Cli");
+    draw->AddText(ImVec2(p.x+S(49),p.y+S(505)),IM_COL32(130,130,130,255),"Windows x64");
+    ImGui::SetCursorPos(ImVec2(S(169),S(38)));
+    // Content layout follows the source menu's exact panel positions and dimensions.
+    auto panel = [&](const char* name, ImVec2 pos, ImVec2 size, auto fn) {
+        ImGui::SetCursorPos(pos);
+        ImGui::BeginChild(name, ImVec2(S(size.x),S(size.y)), false, ImGuiWindowFlags_NoScrollbar);
+        ImDrawList* d=ImGui::GetWindowDrawList(); ImVec2 q=ImGui::GetWindowPos();
+        d->AddRectFilled(q,ImVec2(q.x+S(size.x),q.y+S(size.y)),IM_COL32(32,32,32,255),5);
+        d->AddRect(q,ImVec2(q.x+S(size.x),q.y+S(size.y)),IM_COL32(50,50,50,255),5);
+        ImGui::SetCursorPos(ImVec2(S(10),S(8))); ImGui::TextColored(ImVec4(.42f,.42f,.42f,1),"%s",name);
+        ImGui::SetCursorPos(ImVec2(S(10),S(29))); ImGui::PushItemWidth(-S(18)); fn(); ImGui::PopItemWidth();
+        ImGui::EndChild();
+    };
+    const char* types[]={"Types","Auto Snipers","Select"};
+    if(menuTab==0 || menuTab==1) {
+        panel("Override config",ImVec2(S(169),S(38)),ImVec2(320,57),[&](){ImGui::Combo("##override",&menuCombo,types,3);});
+        panel("General",ImVec2(S(169),S(134)),ImVec2(320,240),[&](){
+            ImGui::Checkbox("Enable Particles",&menuChecks[0]); ImGui::SliderInt("Fov",&menuFov,0,100,"%d%%");
+            ImGui::Checkbox("Autofire",&menuChecks[7]); ImGui::Checkbox("Autowall",&menuChecks[1]);
+            ImGui::Checkbox("Silent aim",&menuChecks[2]); ImGui::Checkbox("Quick peek",&menuChecks[3]);
+        });
+        panel("Exploits",ImVec2(S(169),S(413)),ImVec2(320,107),[&](){
+            ImGui::Checkbox("Lag Peek",&menuChecks[4]); ImGui::Checkbox("Hide Shots",&menuChecks[5]); ImGui::Checkbox("Double Tab",&menuChecks[6]);
+        });
+        panel("Accuracy",ImVec2(S(505),S(38)),ImVec2(320,286),[&](){
+            ImGui::Checkbox("Automatic stop",&menuChecks[8]); ImGui::Combo("Combo",&menuCombo,types,3);
+            ImGui::Checkbox("Hitchance",&menuChecks[9]); ImGui::SliderInt("Hitchance value",&menuHit,0,100,"%d%%");
+            ImGui::SliderInt("Damage value",&menuDamage,0,100,"%d%%"); ImGui::SliderInt("Damage override value",&menuOverride,0,100,"%d%%");
+        });
+        panel("Misc",ImVec2(S(505),S(363)),ImVec2(320,157),[&](){
+            ImGui::Checkbox("Prefer a pont",&menuChecks[11]); ImGui::Checkbox("Prefer body aim",&menuChecks[12]); ImGui::Checkbox("ignore limbs when moving",&menuChecks[13]);
+        });
+    } else {
+        panel(menuTabs[menuTab],ImVec2(S(169),S(38)),ImVec2(656,482),[&](){
+            ImGui::TextDisabled("Frost-Cli"); ImGui::Separator();
+            ImGui::Checkbox("Enable snowfall",&autoSnow);
+            ImGui::Checkbox("Show snow over menu",&showSnowOnMenu);
+            ImGui::SliderInt("Snow particles",&snowCount,0,300);
+            ImGui::SliderFloat("Snow speed",&snowSpeed,.1f,3.0f,"%.2fx");
+            ImGui::SliderFloat("Snow size",&snowSize,.3f,2.5f,"%.2fx");
+            ImGui::SliderFloat("Wind drift",&snowWind,-2.0f,2.0f,"%.2f");
+            if(ImGui::Button("Reset snow settings")){snowCount=105;snowSpeed=1;snowSize=1;snowWind=.35f;autoSnow=true;showSnowOnMenu=true;}
+        });
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(3);
 }
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     SetUnhandledExceptionFilter(FrostUnhandledException);
