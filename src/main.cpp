@@ -124,9 +124,8 @@ static LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         // Drag the custom, borderless menu by its top header strip.
         POINT pt{ (LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam) };
         ScreenToClient(hwnd, &pt);
-        const int clientW = 900;
-        const int menuLeft = (clientW - 838) / 2;
-        const int menuTop = (650 - 535) / 2;
+        const int menuLeft = 0;
+        const int menuTop = 0;
         if (pt.x >= menuLeft && pt.x <= menuLeft + 838 &&
             pt.y >= menuTop && pt.y <= menuTop + 34)
             return HTCAPTION;
@@ -449,12 +448,8 @@ namespace render_ui {
         const int alpha = (int)(255 * ImGui::GetStyle().Alpha);
         draw->AddRectFilled(ImVec2(pos.x, pos.y), ImVec2(pos.x + 161, pos.y + 535),
             IM_COL32(32,32,32,alpha), 10.0f, ImDrawFlags_RoundCornersLeft);
-        draw->AddRect(ImVec2(pos.x, pos.y), ImVec2(pos.x + 161, pos.y + 535),
-            IM_COL32(50,50,50,alpha), 10.0f, ImDrawFlags_RoundCornersLeft);
         draw->AddRectFilled(ImVec2(pos.x + 160, pos.y), ImVec2(pos.x + 838, pos.y + 535),
             IM_COL32(26,26,26,alpha), 10.0f, ImDrawFlags_RoundCornersRight);
-        draw->AddRect(ImVec2(pos.x + 160, pos.y), ImVec2(pos.x + 838, pos.y + 535),
-            IM_COL32(50,50,50,alpha), 10.0f, ImDrawFlags_RoundCornersRight);
         draw->AddText(poppins, 20.0f, ImVec2(pos.x + 23, pos.y + 27), IM_COL32(245,245,245,alpha), "FROST-CLI");
     }
 
@@ -464,7 +459,7 @@ namespace render_ui {
         const ImVec2 display = ImGui::GetIO().DisplaySize;
         const float scale = std::min(1.0f, std::min((display.x - 24.0f) / 838.0f, (display.y - 24.0f) / 535.0f));
         const ImVec2 size(838.0f * scale, 535.0f * scale);
-        ImGui::SetNextWindowPos(ImVec2((display.x-size.x)*0.5f, (display.y-size.y)*0.5f), ImGuiCond_Always);
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
         ImGui::SetNextWindowSize(size, ImGuiCond_Always);
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, open_alpha);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0,0));
@@ -499,8 +494,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
 
     const int screenW = GetSystemMetrics(SM_CXSCREEN);
     const int screenH = GetSystemMetrics(SM_CYSCREEN);
-    const int menuW = 900;
-    const int menuH = 650;
+    const int menuW = 838;
+    const int menuH = 535;
     const int menuX = (screenW - menuW) / 2;
     const int menuY = (screenH - menuH) / 2;
     HWND hwnd = CreateWindowEx(
