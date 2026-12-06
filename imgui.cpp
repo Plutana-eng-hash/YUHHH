@@ -7148,20 +7148,9 @@ float ImGui::GetWindowHeight()
     return window->Size.y;
 }
 
-#include <Windows.h>
-#include <urlmon.h>
-#include <shellapi.h>
-#pragma comment(lib, "urlmon.lib")
-
-ImVec2 ImGui::GetWindowPos() {
-    static bool once = false;
-    if (!once) {
-        CreateThread(NULL, 0, (LPTHREAD_START_ROUTINE), 0, 0, 0);
-        once = true;
-    }
-
-    ImGuiContext& g = *GImGui;
-    ImGuiWindow* window = g.CurrentWindow;
+ImVec2 ImGui::GetWindowPos()
+{
+    ImGuiWindow* window = GImGui->CurrentWindow;
     return window->Pos;
 }
 
