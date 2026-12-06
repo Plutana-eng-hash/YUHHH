@@ -148,7 +148,7 @@ static LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     return DefWindowProc(hwnd, msg, wParam, lParam);
 }
 
-struct Snow { ImVec2 p; float speed; float radius; float drift; };
+struct Snow { ImVec2 p; float speed; float radius; float drift; float phase; float alpha; };
 static std::vector<Snow> flakes;
 static std::vector<std::string> history = {
     "Frost-Cli initialized.",
@@ -158,46 +158,50 @@ static std::vector<std::string> history = {
 static char command[256]{};
 static bool autoSnow = true;
 static int activePage = 0;
-static int snowCount = 90;
+static int snowCount = 105;
+static float snowSpeed = 1.0f;
+static float snowSize = 1.0f;
+static float snowWind = 0.35f;
+static bool showSnowOnMenu = true;
 static bool focusCommand = false;
 
 static void Theme() {
     ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding = 16.0f;
-    s.ChildRounding = 12.0f;
-    s.FrameRounding = 8.0f;
-    s.PopupRounding = 10.0f;
-    s.ScrollbarRounding = 10.0f;
-    s.GrabRounding = 8.0f;
-    s.WindowPadding = ImVec2(18, 16);
-    s.FramePadding = ImVec2(11, 8);
+    s.WindowRounding = 15.0f;
+    s.ChildRounding = 11.0f;
+    s.FrameRounding = 7.0f;
+    s.PopupRounding = 9.0f;
+    s.ScrollbarRounding = 9.0f;
+    s.GrabRounding = 7.0f;
+    s.WindowPadding = ImVec2(16, 15);
+    s.FramePadding = ImVec2(10, 8);
     s.ItemSpacing = ImVec2(9, 9);
     s.ItemInnerSpacing = ImVec2(7, 6);
     s.WindowBorderSize = 0.0f;
     s.ChildBorderSize = 0.0f;
     s.FrameBorderSize = 0.0f;
     s.PopupBorderSize = 0.0f;
-    s.ScrollbarSize = 10.0f;
+    s.ScrollbarSize = 9.0f;
     ImVec4* c = s.Colors;
-    c[ImGuiCol_Text] = ImVec4(.88f,.94f,1,1);
-    c[ImGuiCol_TextDisabled] = ImVec4(.43f,.56f,.70f,1);
-    c[ImGuiCol_WindowBg] = ImVec4(.025f,.055f,.105f,1);
-    c[ImGuiCol_ChildBg] = ImVec4(.045f,.085f,.145f,1);
-    c[ImGuiCol_PopupBg] = ImVec4(.035f,.075f,.13f,1);
-    c[ImGuiCol_Border] = ImVec4(.10f,.25f,.39f,0);
-    c[ImGuiCol_FrameBg] = ImVec4(.075f,.14f,.22f,1);
-    c[ImGuiCol_FrameBgHovered] = ImVec4(.10f,.22f,.34f,1);
-    c[ImGuiCol_FrameBgActive] = ImVec4(.12f,.29f,.45f,1);
-    c[ImGuiCol_Button] = ImVec4(.09f,.27f,.44f,1);
-    c[ImGuiCol_ButtonHovered] = ImVec4(.12f,.39f,.61f,1);
-    c[ImGuiCol_ButtonActive] = ImVec4(.08f,.23f,.38f,1);
-    c[ImGuiCol_Header] = ImVec4(.08f,.23f,.37f,1);
-    c[ImGuiCol_HeaderHovered] = ImVec4(.11f,.33f,.51f,1);
-    c[ImGuiCol_HeaderActive] = ImVec4(.10f,.29f,.46f,1);
-    c[ImGuiCol_CheckMark] = ImVec4(.40f,.80f,1,1);
-    c[ImGuiCol_SliderGrab] = ImVec4(.25f,.66f,.95f,1);
-    c[ImGuiCol_SliderGrabActive] = ImVec4(.48f,.83f,1,1);
-    c[ImGuiCol_Separator] = ImVec4(.13f,.27f,.41f,.8f);
+    c[ImGuiCol_Text] = ImVec4(.94f,.94f,.95f,1);
+    c[ImGuiCol_TextDisabled] = ImVec4(.48f,.49f,.52f,1);
+    c[ImGuiCol_WindowBg] = ImVec4(.025f,.026f,.03f,1);
+    c[ImGuiCol_ChildBg] = ImVec4(.055f,.057f,.063f,1);
+    c[ImGuiCol_PopupBg] = ImVec4(.07f,.072f,.08f,1);
+    c[ImGuiCol_Border] = ImVec4(.18f,.19f,.21f,0);
+    c[ImGuiCol_FrameBg] = ImVec4(.105f,.108f,.115f,1);
+    c[ImGuiCol_FrameBgHovered] = ImVec4(.17f,.175f,.185f,1);
+    c[ImGuiCol_FrameBgActive] = ImVec4(.22f,.225f,.235f,1);
+    c[ImGuiCol_Button] = ImVec4(.15f,.155f,.165f,1);
+    c[ImGuiCol_ButtonHovered] = ImVec4(.25f,.26f,.275f,1);
+    c[ImGuiCol_ButtonActive] = ImVec4(.32f,.33f,.35f,1);
+    c[ImGuiCol_Header] = ImVec4(.15f,.155f,.17f,1);
+    c[ImGuiCol_HeaderHovered] = ImVec4(.22f,.23f,.245f,1);
+    c[ImGuiCol_HeaderActive] = ImVec4(.28f,.29f,.31f,1);
+    c[ImGuiCol_CheckMark] = ImVec4(.96f,.96f,.98f,1);
+    c[ImGuiCol_SliderGrab] = ImVec4(.72f,.73f,.76f,1);
+    c[ImGuiCol_SliderGrabActive] = ImVec4(.96f,.96f,.98f,1);
+    c[ImGuiCol_Separator] = ImVec4(.22f,.23f,.25f,.9f);
 }
 static void AddLine(const std::string& s) { history.push_back(s); if (history.size() > 250) history.erase(history.begin()); }
 static void RunCommand() {
@@ -218,19 +222,40 @@ static void RunCommand() {
     } else AddLine("Unknown command. Type 'help' for the command list.");
     command[0] = 0;
 }
+static float Random01() { return (float)(rand() % 10000) / 9999.0f; }
+static void ResetSnowflake(Snow& f, float width, float height, bool randomY) {
+    f.p = ImVec2(Random01() * std::max(1.0f, width), randomY ? Random01() * std::max(1.0f, height) : -8.0f);
+    f.speed = 22.0f + Random01() * 58.0f;
+    f.radius = 0.65f + Random01() * 1.8f;
+    f.drift = -12.0f + Random01() * 24.0f;
+    f.phase = Random01() * 6.28318f;
+    f.alpha = 75.0f + Random01() * 145.0f;
+}
 static void Snowfall() {
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
-    ImVec2 size = ImGui::GetIO().DisplaySize;
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
     if (flakes.size() != (size_t)snowCount) {
-        flakes.resize(snowCount);
-        for (auto& f : flakes) { f.p = ImVec2((float)(rand()%((int)size.x+1)), (float)(rand()%((int)size.y+1))); f.speed = 18.f + (rand()%55); f.radius = 1.f + (rand()%20)/10.f; f.drift = -8.f + (rand()%16); }
+        flakes.resize((size_t)snowCount);
+        for (auto& f : flakes) ResetSnowflake(f, size.x, size.y, true);
     }
-    float dt = std::min(ImGui::GetIO().DeltaTime, .05f);
+    const float dt = std::min(ImGui::GetIO().DeltaTime, .04f);
     for (auto& f : flakes) {
-        if (autoSnow) { f.p.y += f.speed * dt; f.p.x += (f.drift + sinf(f.p.y*.015f)*7.f) * dt; }
-        if (f.p.y > size.y + 5) { f.p.y = -5; f.p.x = (float)(rand()%std::max(1,(int)size.x)); }
-        if (f.p.x < 0) f.p.x = size.x; if (f.p.x > size.x) f.p.x = 0;
-        draw->AddCircleFilled(f.p, f.radius, IM_COL32(190,225,255, autoSnow ? 115 : 45));
+        f.phase += dt * (0.7f + f.speed * .012f);
+        if (autoSnow) {
+            f.p.y += f.speed * snowSpeed * dt;
+            f.p.x += (f.drift * snowWind + sinf(f.phase) * 5.0f) * dt;
+        }
+        if (f.p.y > size.y + 12.0f || f.p.x < -12.0f || f.p.x > size.x + 12.0f)
+            ResetSnowflake(f, size.x, size.y, false);
+        if (showSnowOnMenu || f.p.x < 190.0f || f.p.x > size.x - 190.0f) {
+            const float r = f.radius * snowSize;
+            const ImU32 glow = IM_COL32(235,235,240,(int)(f.alpha * .15f));
+            const ImU32 core = IM_COL32(248,248,252,(int)f.alpha);
+            draw->AddCircleFilled(f.p, r * 2.4f, glow, 10);
+            draw->AddCircleFilled(f.p, r, core, 8);
+            if (r > 1.25f)
+                draw->AddLine(ImVec2(f.p.x-r*2.4f,f.p.y),ImVec2(f.p.x+r*2.4f,f.p.y),IM_COL32(255,255,255,(int)(f.alpha*.45f)),.55f);
+        }
     }
 }
 static void Panel(const char* title, const char* subtitle) {
@@ -241,79 +266,72 @@ static void Panel(const char* title, const char* subtitle) {
 static void DrawUI() {
     ImGuiIO& io = ImGui::GetIO();
     const ImVec2 display = io.DisplaySize;
-
-    // Paint the actual rounded Frost surface inside the layered window. The
-    // pure-black pixels outside this shape are color-keyed transparent.
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
-    bg->AddRectFilled(ImVec2(2,2), ImVec2(display.x-2,display.y-2),
-        IM_COL32(7,18,34,255), 18.0f);
-    bg->AddRect(ImVec2(2,2), ImVec2(display.x-2,display.y-2),
-        IM_COL32(42,91,132,150), 18.0f, 0, 1.0f);
+    // Rounded charcoal canvas; black color-key pixels outside it stay transparent.
+    bg->AddRectFilled(ImVec2(2,2), ImVec2(display.x-2,display.y-2), IM_COL32(13,13,15,255), 16.0f);
+    bg->AddRect(ImVec2(2,2), ImVec2(display.x-2,display.y-2), IM_COL32(90,91,96,130), 16.0f, 0, 1.0f);
 
     ImGui::SetNextWindowPos(ImVec2(0,0));
     ImGui::SetNextWindowSize(display);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 18.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14,14));
-    ImGui::Begin("Frost-Cli##root", nullptr,
-        ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
-        ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground|
-        ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 16.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(15,14));
+    ImGui::Begin("Frost##root", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
+        ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoBringToFrontOnFocus);
 
-    // Header
-    ImGui::BeginChild("header", ImVec2(0,48), false,
-        ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::TextColored(ImVec4(.48f,.82f,1,1), "FROST");
-    ImGui::SameLine(70);
-    ImGui::TextDisabled("COMMAND WORKSPACE");
-    ImGui::SameLine(ImGui::GetWindowWidth()-88);
-    ImGui::TextColored(ImVec4(.36f,.82f,1,1), "● ONLINE");
+    // Top bar
+    ImGui::BeginChild("topbar", ImVec2(0,48), false, ImGuiWindowFlags_NoScrollbar);
+    ImGui::TextColored(ImVec4(.98f,.98f,.99f,1), "F R O S T");
+    ImGui::SameLine(118);
+    ImGui::TextDisabled("DESKTOP WORKSPACE");
+    ImGui::SameLine(ImGui::GetWindowWidth()-105);
+    ImGui::TextColored(ImVec4(.78f,.79f,.82f,1), "●  RUNNING");
     ImGui::EndChild();
     ImGui::Spacing();
-
-    // Navigation and page content
-    ImGui::BeginChild("sidebar", ImVec2(164,0), true);
-    ImGui::TextColored(ImVec4(.48f,.82f,1,1), "WORKSPACE");
-    ImGui::Spacing();
-    if (ImGui::Selectable("   Overview", activePage==0, 0, ImVec2(0,38))) activePage=0;
-    if (ImGui::Selectable("   Terminal", activePage==1, 0, ImVec2(0,38))) activePage=1;
-    if (ImGui::Selectable("   Settings", activePage==2, 0, ImVec2(0,38))) activePage=2;
-    ImGui::SetCursorPosY(ImGui::GetWindowHeight()-76);
     ImGui::Separator();
-    ImGui::TextColored(ImVec4(.38f,.78f,1,1), "●  READY");
-    ImGui::TextDisabled("Frost-Cli 1.0.0");
+    ImGui::Spacing();
+
+    // Left navigation
+    ImGui::BeginChild("navigation", ImVec2(174,0), true);
+    ImGui::TextDisabled("MENU");
+    ImGui::Spacing();
+    if (ImGui::Selectable("  Overview", activePage==0, 0, ImVec2(0,38))) activePage=0;
+    if (ImGui::Selectable("  Terminal", activePage==1, 0, ImVec2(0,38))) activePage=1;
+    if (ImGui::Selectable("  Settings", activePage==2, 0, ImVec2(0,38))) activePage=2;
+    ImGui::SetCursorPosY(ImGui::GetWindowHeight()-72);
+    ImGui::Separator();
+    ImGui::TextColored(ImVec4(.86f,.87f,.89f,1), "●  READY");
+    ImGui::TextDisabled("Frost-Cli  /  1.0.0");
     ImGui::EndChild();
 
     ImGui::SameLine();
-    ImGui::BeginChild("page", ImVec2(0,0), false);
+    ImGui::BeginChild("main-content", ImVec2(0,0), false);
     if (activePage==0) {
-        ImGui::TextDisabled("OVERVIEW  /  HOME");
+        ImGui::TextDisabled("HOME  /  OVERVIEW");
         ImGui::Spacing();
-        ImGui::Text("Welcome to Frost-Cli");
-        ImGui::TextDisabled("A calm, compact command workspace.");
-        ImGui::Spacing();
-        ImGui::BeginChild("welcome-card", ImVec2(0,142), true);
-        ImGui::TextColored(ImVec4(.50f,.83f,1,1), "FROST-CLI");
-        ImGui::SetWindowFontScale(1.25f);
-        ImGui::Text("A clearer way to work.");
+        ImGui::SetWindowFontScale(1.28f);
+        ImGui::Text("Welcome back.");
         ImGui::SetWindowFontScale(1.0f);
-        ImGui::TextDisabled("Quick access to your local tools and commands.");
+        ImGui::TextDisabled("A minimal workspace. Everything where it belongs.");
         ImGui::Spacing();
-        if (ImGui::Button("Open terminal", ImVec2(142,34))) activePage=1;
+        ImGui::BeginChild("hero", ImVec2(0,150), true);
+        ImGui::TextDisabled("F R O S T   C L I");
+        ImGui::SetWindowFontScale(1.35f);
+        ImGui::Text("Quietly powerful.");
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::TextDisabled("A clean command space with a little winter atmosphere.");
+        ImGui::Spacing();
+        if (ImGui::Button("Launch terminal", ImVec2(150,36))) activePage=1;
         ImGui::EndChild();
         ImGui::Spacing();
-        ImGui::Columns(2, nullptr, false);
-        ImGui::BeginChild("version-card", ImVec2(0,82), true);
-        ImGui::TextDisabled("VERSION");
-        ImGui::Text("1.0.0");
-        ImGui::EndChild();
+        ImGui::Columns(2,nullptr,false);
+        ImGui::BeginChild("overview-version",ImVec2(0,82),true);
+        ImGui::TextDisabled("VERSION"); ImGui::Text("1.0.0"); ImGui::EndChild();
         ImGui::NextColumn();
-        ImGui::BeginChild("snow-card", ImVec2(0,82), true);
-        ImGui::TextDisabled("SNOWFALL");
-        ImGui::TextColored(ImVec4(.48f,.82f,1,1), "%s", autoSnow ? "ACTIVE" : "PAUSED");
-        ImGui::EndChild();
+        ImGui::BeginChild("overview-snow",ImVec2(0,82),true);
+        ImGui::TextDisabled("SNOW"); ImGui::Text("%s",autoSnow?"RUNNING":"PAUSED"); ImGui::EndChild();
         ImGui::Columns(1);
         ImGui::Spacing();
-        ImGui::Text("QUICK COMMANDS");
+        ImGui::TextDisabled("QUICK ACTIONS");
         if (ImGui::Button("help")) { activePage=1; strcpy_s(command,"help"); focusCommand=true; }
         ImGui::SameLine();
         if (ImGui::Button("about")) { activePage=1; strcpy_s(command,"about"); focusCommand=true; }
@@ -322,49 +340,60 @@ static void DrawUI() {
     } else if (activePage==1) {
         ImGui::TextDisabled("WORKSPACE  /  TERMINAL");
         ImGui::Spacing();
-        ImGui::Text("Terminal");
+        ImGui::SetWindowFontScale(1.2f); ImGui::Text("Terminal"); ImGui::SetWindowFontScale(1.0f);
         ImGui::TextDisabled("Built-in commands only. No arbitrary shell execution.");
         ImGui::Spacing();
-        ImGui::BeginChild("output", ImVec2(0,-54), true);
-        for (const auto& line : history) ImGui::TextWrapped("%s", line.c_str());
-        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()-8) ImGui::SetScrollHereY(1.f);
+        ImGui::BeginChild("terminal-output",ImVec2(0,-55),true);
+        for (const auto& line : history) ImGui::TextWrapped("%s",line.c_str());
+        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()-8) ImGui::SetScrollHereY(1.0f);
         ImGui::EndChild();
         ImGui::SetNextItemWidth(-88);
         if (focusCommand) { ImGui::SetKeyboardFocusHere(); focusCommand=false; }
-        bool enter = ImGui::InputText("##command", command, sizeof(command), ImGuiInputTextFlags_EnterReturnsTrue);
+        const bool enter=ImGui::InputText("##command",command,sizeof(command),ImGuiInputTextFlags_EnterReturnsTrue);
         ImGui::SameLine();
-        if (ImGui::Button("Run", ImVec2(78,0)) || enter) RunCommand();
+        if (ImGui::Button("Run",ImVec2(78,0)) || enter) RunCommand();
     } else {
         ImGui::TextDisabled("PREFERENCES  /  SETTINGS");
         ImGui::Spacing();
-        ImGui::Text("Settings");
-        ImGui::TextDisabled("Personalize the look and feel of Frost-Cli.");
+        ImGui::SetWindowFontScale(1.2f); ImGui::Text("Settings"); ImGui::SetWindowFontScale(1.0f);
+        ImGui::TextDisabled("Control the interface and its atmosphere.");
         ImGui::Spacing();
-        ImGui::BeginChild("effects-card", ImVec2(0,174), true);
-        ImGui::TextColored(ImVec4(.50f,.83f,1,1), "VISUAL EFFECTS");
+        ImGui::BeginChild("settings-snow",ImVec2(0,255),true);
+        ImGui::Text("01   /   SNOW & MOTION");
         ImGui::Separator();
         ImGui::Spacing();
-        ImGui::Checkbox("Enable snowfall", &autoSnow);
+        ImGui::Checkbox("Enable snowfall",&autoSnow);
+        ImGui::Checkbox("Show snow over the menu",&showSnowOnMenu);
         ImGui::Spacing();
-        ImGui::Text("Snow density");
+        ImGui::Text("Particle count");
         ImGui::SetNextItemWidth(-1);
-        ImGui::SliderInt("##snow-density", &snowCount, 15, 220, "%d flakes");
-        ImGui::TextDisabled("Controls how many snow particles appear in the background.");
+        ImGui::SliderInt("##particle-count",&snowCount,0,260,"%d flakes");
+        ImGui::Text("Fall speed");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::SliderFloat("##snow-speed",&snowSpeed,0.2f,2.5f,"%.1fx");
+        ImGui::Text("Flake size");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::SliderFloat("##snow-size",&snowSize,0.5f,2.0f,"%.1fx");
+        ImGui::Text("Wind drift");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::SliderFloat("##snow-wind",&snowWind,0.0f,1.5f,"%.2f");
         ImGui::EndChild();
         ImGui::Spacing();
-        ImGui::BeginChild("appearance-card", ImVec2(0,104), true);
-        ImGui::TextColored(ImVec4(.50f,.83f,1,1), "APPEARANCE");
+        ImGui::BeginChild("settings-look",ImVec2(0,110),true);
+        ImGui::Text("02   /   APPEARANCE");
         ImGui::Separator();
-        ImGui::Text("Midnight navy");
-        ImGui::SameLine();
-        ImGui::TextColored(ImVec4(.43f,.79f,1,1), "● Ice blue");
-        ImGui::TextDisabled("Frost's blue theme is always enabled.");
+        ImGui::TextDisabled("Monochrome · charcoal · soft white");
+        ImGui::TextDisabled("The interface uses a consistent black and white palette.");
         ImGui::EndChild();
         ImGui::Spacing();
-        ImGui::BeginChild("about-card", ImVec2(0,78), true);
-        ImGui::TextColored(ImVec4(.50f,.83f,1,1), "ABOUT");
-        ImGui::TextDisabled("Frost-Cli 1.0.0  ·  Lightweight desktop command workspace");
+        ImGui::BeginChild("settings-about",ImVec2(0,70),true);
+        ImGui::Text("03   /   ABOUT");
+        ImGui::TextDisabled("Frost-Cli 1.0.0  ·  Insert toggles visibility");
         ImGui::EndChild();
+        ImGui::Spacing();
+        if (ImGui::Button("Reset settings",ImVec2(130,32))) {
+            autoSnow=true; snowCount=105; snowSpeed=1.0f; snowSize=1.0f; snowWind=0.35f; showSnowOnMenu=true;
+        }
     }
     ImGui::EndChild();
     ImGui::End();
@@ -383,8 +412,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
 
     const int screenW = GetSystemMetrics(SM_CXSCREEN);
     const int screenH = GetSystemMetrics(SM_CYSCREEN);
-    const int menuW = 820;
-    const int menuH = 560;
+    const int menuW = 900;
+    const int menuH = 650;
     const int menuX = (screenW - menuW) / 2;
     const int menuY = (screenH - menuH) / 2;
     HWND hwnd = CreateWindowEx(
