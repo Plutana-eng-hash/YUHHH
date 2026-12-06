@@ -8,6 +8,10 @@ Frost-Cli is a Windows desktop command workspace with a midnight-blue interface,
 - Full-screen, borderless transparent overlay window
 - Always-on-top menu; press **Insert** to hide or show it
 - Animated snowfall with adjustable density
+- Live Roblox offset loading with version checks and disk caching
+- Read-only player visuals overlay with boxes, names, health, distance, and snaplines
+- Player visuals use current offset data for instance traversal, camera data, and world-to-screen projection
+- Visual overlay follows the Roblox client window and can be enabled from the Players tab
 - Overview dashboard and quick-start shortcuts
 - Built-in terminal commands: `help`, `clear`, `version`, `about`, `snow`, and `time`
 - Safe command handling: entered text is interpreted only by Frost-Cli's built-in command set; it is not passed to the system shell
