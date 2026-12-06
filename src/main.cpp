@@ -28,6 +28,162 @@ ImFont* font_icon = nullptr;
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "winhttp.lib")
 
+
+#include <fstream>
+#include <filesystem>
+#include <map>
+#include <stdexcept>
+namespace fs = std::filesystem;
+
+struct FrostOffsetData {
+    std::string version;
+    std::map<std::string, std::map<std::string, uintptr_t>> values;
+    uintptr_t Get(const char* cls, const char* field) const {
+        auto c = values.find(cls);
+        if (c == values.end()) return 0;
+        auto f = c->second.find(field);
+        return f == c->second.end() ? 0 : f->second;
+    }
+};
+static std::string HttpGet(const wchar_t* host, const wchar_t* path) {
+    HINTERNET session = WinHttpOpen(L"Frost-Cli/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) throw std::runtime_error("WinHttpOpen failed");
+    WinHttpSetTimeouts(session, 4000, 4000, 6000, 6000);
+    HINTERNET connect = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!connect) { WinHttpCloseHandle(session); throw std::runtime_error("WinHttpConnect failed"); }
+    HINTERNET request = WinHttpOpenRequest(connect, L"GET", path, nullptr, WINHTTP_NO_REFERER,
+        WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+    if (!request) { WinHttpCloseHandle(connect); WinHttpCloseHandle(session); throw std::runtime_error("WinHttpOpenRequest failed"); }
+    std::string body;
+    DWORD status = 0, statusSize = sizeof(status);
+    BOOL ok = WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+        WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(request, nullptr);
+    if (ok) ok = WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+        WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX);
+    if (ok && status == 200) {
+        DWORD available = 0;
+        while (WinHttpQueryDataAvailable(request, &available) && available) {
+            if (body.size() + available > 16 * 1024 * 1024) { ok = FALSE; break; }
+            std::vector<char> buffer(available);
+            DWORD read = 0;
+            if (!WinHttpReadData(request, buffer.data(), available, &read)) { ok = FALSE; break; }
+            body.append(buffer.data(), read);
+        }
+    } else ok = FALSE;
+    WinHttpCloseHandle(request); WinHttpCloseHandle(connect); WinHttpCloseHandle(session);
+    if (!ok) throw std::runtime_error(status ? "HTTP request failed" : "WinHTTP request failed");
+    return body;
+}
+static std::string JsonStringValue(const std::string& json, const std::string& key) {
+    const std::string token = "\"" + key + "\"";
+    size_t p = json.find(token);
+    if (p == std::string::npos || (p = json.find(':', p + token.size())) == std::string::npos) return {};
+    p = json.find('"', p + 1);
+    if (p == std::string::npos) return {};
+    size_t e = json.find('"', p + 1);
+    return e == std::string::npos ? std::string{} : json.substr(p + 1, e - p - 1);
+}
+static size_t JsonMatchingBrace(const std::string& s, size_t open) {
+    int depth = 0; bool quoted = false, escaped = false;
+    for (size_t i = open; i < s.size(); ++i) {
+        char ch = s[i];
+        if (quoted) { if (escaped) escaped = false; else if (ch == '\\') escaped = true; else if (ch == '"') quoted = false; continue; }
+        if (ch == '"') quoted = true;
+        else if (ch == '{') ++depth;
+        else if (ch == '}' && --depth == 0) return i;
+    }
+    return std::string::npos;
+}
+static FrostOffsetData ParseOffsetJson(const std::string& body) {
+    FrostOffsetData result;
+    result.version = JsonStringValue(body, "Roblox Version");
+    const size_t key = body.find("\"Offsets\"");
+    const size_t root = key == std::string::npos ? key : body.find('{', key);
+    if (root == std::string::npos) throw std::runtime_error("offsets.json has no Offsets object");
+    const size_t rootEnd = JsonMatchingBrace(body, root);
+    if (rootEnd == std::string::npos) throw std::runtime_error("offsets.json has malformed JSON");
+    size_t p = root + 1;
+    while (p < rootEnd) {
+        p = body.find('"', p);
+        if (p == std::string::npos || p >= rootEnd) break;
+        size_t nameEnd = body.find('"', p + 1);
+        if (nameEnd == std::string::npos || nameEnd >= rootEnd) break;
+        std::string className = body.substr(p + 1, nameEnd - p - 1);
+        size_t object = body.find('{', nameEnd);
+        size_t comma = body.find(',', nameEnd);
+        if (object == std::string::npos || object >= rootEnd || (comma != std::string::npos && comma < object)) { p = nameEnd + 1; continue; }
+        size_t objectEnd = JsonMatchingBrace(body, object);
+        if (objectEnd == std::string::npos || objectEnd > rootEnd) throw std::runtime_error("Malformed offset class object");
+        size_t q = object + 1;
+        while (q < objectEnd) {
+            q = body.find('"', q);
+            if (q == std::string::npos || q >= objectEnd) break;
+            size_t fieldEnd = body.find('"', q + 1);
+            if (fieldEnd == std::string::npos || fieldEnd >= objectEnd) break;
+            std::string field = body.substr(q + 1, fieldEnd - q - 1);
+            size_t colon = body.find(':', fieldEnd);
+            if (colon == std::string::npos || colon >= objectEnd) break;
+            size_t n = colon + 1;
+            while (n < objectEnd && isspace((unsigned char)body[n])) ++n;
+            if (n < objectEnd && isdigit((unsigned char)body[n])) {
+                size_t e = n;
+                while (e < objectEnd && isdigit((unsigned char)body[e])) ++e;
+                try { result.values[className][field] = (uintptr_t)std::stoull(body.substr(n, e - n)); } catch (...) {}
+                q = e;
+            } else q = fieldEnd + 1;
+        }
+        p = objectEnd + 1;
+    }
+    if (result.values.empty()) throw std::runtime_error("offsets.json contains no numeric offsets");
+    return result;
+}
+static fs::path FrostExecutableDirectory() {
+    wchar_t path[MAX_PATH]{};
+    DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (!n || n >= MAX_PATH) throw std::runtime_error("Cannot locate executable directory");
+    return fs::path(path).parent_path();
+}
+static FrostOffsetData LoadCachedOffsets(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) throw std::runtime_error("Cached offsets.json is missing");
+    std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return ParseOffsetJson(body);
+}
+static FrostOffsetData EnsureLatestOffsets() {
+    const fs::path dir = FrostExecutableDirectory();
+    const fs::path versionFile = dir / L"offsets.version";
+    const fs::path offsetsFile = dir / L"offsets.json";
+    std::string cachedVersion;
+    { std::ifstream in(versionFile); if (in) std::getline(in, cachedVersion); }
+    try {
+        std::string liveVersion = HttpGet(L"offsets.imtheo.lol", L"/roblox/version");
+        if (liveVersion.empty() || liveVersion.size() > 256) throw std::runtime_error("Invalid live version response");
+        if (liveVersion != cachedVersion || !fs::exists(offsetsFile)) {
+            std::string payload = HttpGet(L"offsets.imtheo.lol", L"/offsets.json");
+            FrostOffsetData validated = ParseOffsetJson(payload);
+            if (!validated.version.empty() && validated.version != liveVersion)
+                throw std::runtime_error("Offset payload version does not match live version");
+            const fs::path temp = dir / L"offsets.json.tmp";
+            { std::ofstream out(temp, std::ios::binary | std::ios::trunc); if (!out || !out.write(payload.data(), (std::streamsize)payload.size())) throw std::runtime_error("Failed writing offsets cache"); }
+            if (!MoveFileExW(temp.c_str(), offsetsFile.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                throw std::runtime_error("Failed replacing offsets cache");
+            const fs::path versionTemp = dir / L"offsets.version.tmp";
+            { std::ofstream out(versionTemp, std::ios::trunc); if (!out) throw std::runtime_error("Failed writing version cache"); out << liveVersion; }
+            if (!MoveFileExW(versionTemp.c_str(), versionFile.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                throw std::runtime_error("Failed replacing version cache");
+            LogStartup("Roblox offsets cache refreshed.");
+        } else LogStartup("Roblox offsets version unchanged; using disk cache.");
+    } catch (const std::exception& e) {
+        std::string message = std::string("Offsets update unavailable: ") + e.what();
+        LogStartup(message.c_str());
+        if (!fs::exists(offsetsFile)) throw;
+        LogStartup("Using previously cached Roblox offsets.");
+    }
+    return LoadCachedOffsets(offsetsFile);
+}
+static FrostOffsetData g_offsets;
+
 static ID3D11Device* g_device = nullptr;
 static ID3D11DeviceContext* g_context = nullptr;
 static IDXGISwapChain* g_swapChain = nullptr;
@@ -676,6 +832,18 @@ static void DrawUI() {
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     SetUnhandledExceptionFilter(FrostUnhandledException);
     LogStartup("Process started.");
+    try {
+        g_offsets = EnsureLatestOffsets();
+        char offsetSummary[160]{};
+        sprintf_s(offsetSummary, "Loaded %zu offset classes; Humanoid::Health=0x%llX",
+            g_offsets.values.size(), (unsigned long long)g_offsets.Get("Humanoid", "Health"));
+        LogStartup(offsetSummary);
+    } catch (const std::exception& e) {
+        std::string error = std::string("Failed to load Roblox offsets: ") + e.what();
+        LogStartup(error.c_str());
+        MessageBoxA(nullptr, error.c_str(), "Frost-Cli offsets error", MB_OK | MB_ICONERROR);
+        return 1;
+    }
     SetProcessDPIAware();
     WNDCLASSEX wc{sizeof(WNDCLASSEX), CS_CLASSDC, WndProc, 0, 0, instance, nullptr, nullptr, nullptr, nullptr, _T("FrostCliWindow"), nullptr};
     if (!RegisterClassEx(&wc)) {
