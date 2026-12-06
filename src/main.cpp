@@ -7,6 +7,10 @@
 #include <vector>
 #include <sstream>
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cctype>
+#include <cstring>
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx11.h"
@@ -163,12 +167,12 @@ static void DrawUI() {
     ImGui::SetNextWindowPos(ImVec2(0,0)); ImGui::SetNextWindowSize(io.DisplaySize);
     ImGui::Begin("Frost-Cli", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings);
     ImGui::BeginChild("sidebar", ImVec2(205,0), true);
-    ImGui::TextColored(ImVec4(.45f,.80f,1,1), "❄ FROST");
+    ImGui::TextColored(ImVec4(.45f,.80f,1,1), "* FROST");
     ImGui::SameLine(); ImGui::TextDisabled("CLI");
     ImGui::Spacing(); ImGui::TextDisabled("WORKSPACE"); ImGui::Spacing();
-    if (ImGui::Selectable("  ◈  Overview", activePage==0)) activePage=0;
+    if (ImGui::Selectable("  [ ]  Overview", activePage==0)) activePage=0;
     if (ImGui::Selectable("  >_  Terminal", activePage==1)) activePage=1;
-    if (ImGui::Selectable("  ⚙  Settings", activePage==2)) activePage=2;
+    if (ImGui::Selectable("  (*)  Settings", activePage==2)) activePage=2;
     ImGui::SetCursorPosY(ImGui::GetWindowHeight()-76);
     ImGui::Separator(); ImGui::TextColored(ImVec4(.35f,.72f,.98f,1), "●  SYSTEM READY");
     ImGui::TextDisabled("Frost-Cli 1.0.0");
@@ -182,7 +186,7 @@ static void DrawUI() {
         ImGui::Text("Welcome to Frost-Cli"); ImGui::TextDisabled("A cleaner command experience, wrapped in winter.");
         ImGui::Spacing(); ImGui::Spacing();
         ImGui::BeginChild("hero", ImVec2(0,145), true);
-        ImGui::TextColored(ImVec4(.53f,.83f,1,1), "❄  FROST-Cli");
+        ImGui::TextColored(ImVec4(.53f,.83f,1,1), "*  FROST-CLI");
         ImGui::SetWindowFontScale(1.65f); ImGui::Text("Stay cool. Get things done."); ImGui::SetWindowFontScale(1.f);
         ImGui::TextDisabled("Your lightweight desktop command hub.");
         ImGui::Spacing(); if (ImGui::Button("Open terminal", ImVec2(145,34))) activePage=1;
