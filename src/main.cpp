@@ -234,7 +234,7 @@ static void DrawUI() {
     ImGui::Begin("Frost-Cli", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
         ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground);
     ImGui::BeginChild("sidebar", ImVec2(168,0), true);
-    ImGui::TextColored(ImVec4(.45f,.80f,1,1), "❄  FROST");
+    ImGui::TextColored(ImVec4(.45f,.80f,1,1), "* FROST");
     ImGui::SameLine(); ImGui::TextDisabled("CLI");
     ImGui::Spacing(); ImGui::TextDisabled("NAVIGATION"); ImGui::Spacing();
     if (ImGui::Selectable("  Overview", activePage==0)) activePage=0;
