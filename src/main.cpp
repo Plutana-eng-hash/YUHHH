@@ -264,140 +264,14 @@ static void Panel(const char* title, const char* subtitle) {
     ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();
 }
 static void DrawUI() {
-    ImGuiIO& io = ImGui::GetIO();
-    const ImVec2 display = io.DisplaySize;
-    ImDrawList* bg = ImGui::GetBackgroundDrawList();
-    // Rounded charcoal canvas; black color-key pixels outside it stay transparent.
-    bg->AddRectFilled(ImVec2(2,2), ImVec2(display.x-2,display.y-2), IM_COL32(13,13,15,255), 16.0f);
-    bg->AddRect(ImVec2(2,2), ImVec2(display.x-2,display.y-2), IM_COL32(90,91,96,130), 16.0f, 0, 1.0f);
-
-    ImGui::SetNextWindowPos(ImVec2(0,0));
-    ImGui::SetNextWindowSize(display);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 16.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(15,14));
-    ImGui::Begin("Frost##root", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
-        ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoBringToFrontOnFocus);
-
-    // Top bar
-    ImGui::BeginChild("topbar", ImVec2(0,48), false, ImGuiWindowFlags_NoScrollbar);
-    ImGui::TextColored(ImVec4(.98f,.98f,.99f,1), "F R O S T");
-    ImGui::SameLine(118);
-    ImGui::TextDisabled("DESKTOP WORKSPACE");
-    ImGui::SameLine(ImGui::GetWindowWidth()-105);
-    ImGui::TextColored(ImVec4(.78f,.79f,.82f,1), "●  RUNNING");
-    ImGui::EndChild();
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-
-    // Left navigation
-    ImGui::BeginChild("navigation", ImVec2(174,0), true);
-    ImGui::TextDisabled("MENU");
-    ImGui::Spacing();
-    if (ImGui::Selectable("  Overview", activePage==0, 0, ImVec2(0,38))) activePage=0;
-    if (ImGui::Selectable("  Terminal", activePage==1, 0, ImVec2(0,38))) activePage=1;
-    if (ImGui::Selectable("  Settings", activePage==2, 0, ImVec2(0,38))) activePage=2;
-    ImGui::SetCursorPosY(ImGui::GetWindowHeight()-72);
-    ImGui::Separator();
-    ImGui::TextColored(ImVec4(.86f,.87f,.89f,1), "●  READY");
-    ImGui::TextDisabled("Frost-Cli  /  1.0.0");
-    ImGui::EndChild();
-
-    ImGui::SameLine();
-    ImGui::BeginChild("main-content", ImVec2(0,0), false);
-    if (activePage==0) {
-        ImGui::TextDisabled("HOME  /  OVERVIEW");
-        ImGui::Spacing();
-        ImGui::SetWindowFontScale(1.28f);
-        ImGui::Text("Welcome back.");
-        ImGui::SetWindowFontScale(1.0f);
-        ImGui::TextDisabled("A minimal workspace. Everything where it belongs.");
-        ImGui::Spacing();
-        ImGui::BeginChild("hero", ImVec2(0,150), true);
-        ImGui::TextDisabled("F R O S T   C L I");
-        ImGui::SetWindowFontScale(1.35f);
-        ImGui::Text("Quietly powerful.");
-        ImGui::SetWindowFontScale(1.0f);
-        ImGui::TextDisabled("A clean command space with a little winter atmosphere.");
-        ImGui::Spacing();
-        if (ImGui::Button("Launch terminal", ImVec2(150,36))) activePage=1;
-        ImGui::EndChild();
-        ImGui::Spacing();
-        ImGui::Columns(2,nullptr,false);
-        ImGui::BeginChild("overview-version",ImVec2(0,82),true);
-        ImGui::TextDisabled("VERSION"); ImGui::Text("1.0.0"); ImGui::EndChild();
-        ImGui::NextColumn();
-        ImGui::BeginChild("overview-snow",ImVec2(0,82),true);
-        ImGui::TextDisabled("SNOW"); ImGui::Text("%s",autoSnow?"RUNNING":"PAUSED"); ImGui::EndChild();
-        ImGui::Columns(1);
-        ImGui::Spacing();
-        ImGui::TextDisabled("QUICK ACTIONS");
-        if (ImGui::Button("help")) { activePage=1; strcpy_s(command,"help"); focusCommand=true; }
-        ImGui::SameLine();
-        if (ImGui::Button("about")) { activePage=1; strcpy_s(command,"about"); focusCommand=true; }
-        ImGui::SameLine();
-        if (ImGui::Button("time")) { activePage=1; strcpy_s(command,"time"); focusCommand=true; }
-    } else if (activePage==1) {
-        ImGui::TextDisabled("WORKSPACE  /  TERMINAL");
-        ImGui::Spacing();
-        ImGui::SetWindowFontScale(1.2f); ImGui::Text("Terminal"); ImGui::SetWindowFontScale(1.0f);
-        ImGui::TextDisabled("Built-in commands only. No arbitrary shell execution.");
-        ImGui::Spacing();
-        ImGui::BeginChild("terminal-output",ImVec2(0,-55),true);
-        for (const auto& line : history) ImGui::TextWrapped("%s",line.c_str());
-        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()-8) ImGui::SetScrollHereY(1.0f);
-        ImGui::EndChild();
-        ImGui::SetNextItemWidth(-88);
-        if (focusCommand) { ImGui::SetKeyboardFocusHere(); focusCommand=false; }
-        const bool enter=ImGui::InputText("##command",command,sizeof(command),ImGuiInputTextFlags_EnterReturnsTrue);
-        ImGui::SameLine();
-        if (ImGui::Button("Run",ImVec2(78,0)) || enter) RunCommand();
-    } else {
-        ImGui::TextDisabled("PREFERENCES  /  SETTINGS");
-        ImGui::Spacing();
-        ImGui::SetWindowFontScale(1.2f); ImGui::Text("Settings"); ImGui::SetWindowFontScale(1.0f);
-        ImGui::TextDisabled("Control the interface and its atmosphere.");
-        ImGui::Spacing();
-        ImGui::BeginChild("settings-snow",ImVec2(0,255),true);
-        ImGui::Text("01   /   SNOW & MOTION");
-        ImGui::Separator();
-        ImGui::Spacing();
-        ImGui::Checkbox("Enable snowfall",&autoSnow);
-        ImGui::Checkbox("Show snow over the menu",&showSnowOnMenu);
-        ImGui::Spacing();
-        ImGui::Text("Particle count");
-        ImGui::SetNextItemWidth(-1);
-        ImGui::SliderInt("##particle-count",&snowCount,0,260,"%d flakes");
-        ImGui::Text("Fall speed");
-        ImGui::SetNextItemWidth(-1);
-        ImGui::SliderFloat("##snow-speed",&snowSpeed,0.2f,2.5f,"%.1fx");
-        ImGui::Text("Flake size");
-        ImGui::SetNextItemWidth(-1);
-        ImGui::SliderFloat("##snow-size",&snowSize,0.5f,2.0f,"%.1fx");
-        ImGui::Text("Wind drift");
-        ImGui::SetNextItemWidth(-1);
-        ImGui::SliderFloat("##snow-wind",&snowWind,0.0f,1.5f,"%.2f");
-        ImGui::EndChild();
-        ImGui::Spacing();
-        ImGui::BeginChild("settings-look",ImVec2(0,110),true);
-        ImGui::Text("02   /   APPEARANCE");
-        ImGui::Separator();
-        ImGui::TextDisabled("Monochrome · charcoal · soft white");
-        ImGui::TextDisabled("The interface uses a consistent black and white palette.");
-        ImGui::EndChild();
-        ImGui::Spacing();
-        ImGui::BeginChild("settings-about",ImVec2(0,70),true);
-        ImGui::Text("03   /   ABOUT");
-        ImGui::TextDisabled("Frost-Cli 1.0.0  ·  Insert toggles visibility");
-        ImGui::EndChild();
-        ImGui::Spacing();
-        if (ImGui::Button("Reset settings",ImVec2(130,32))) {
-            autoSnow=true; snowCount=105; snowSpeed=1.0f; snowSize=1.0f; snowWind=0.35f; showSnowOnMenu=true;
-        }
-    }
-    ImGui::EndChild();
-    ImGui::End();
-    ImGui::PopStyleVar(2);
+    // Use the actual Dear ImGui Demo window shipped in the user's ZIP.
+    // Force it into the overlay's client area instead of its demo default
+    // position (which assumes a much larger desktop viewport).
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(14.0f, 14.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(std::max(300.0f, display.x - 28.0f),
+        std::max(300.0f, display.y - 28.0f)), ImGuiCond_Always);
+    ImGui::ShowDemoWindow();
 }
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     SetUnhandledExceptionFilter(FrostUnhandledException);
