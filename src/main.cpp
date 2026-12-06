@@ -296,136 +296,193 @@ static void MenuPanel(const char* title, ImVec2 pos, ImVec2 size, const std::fun
     ImGui::PopItemWidth();
     ImGui::EndChild();
 }
-static void DrawUI() {
-    // Port of the original menu in Ch1nChun/ImGuiMenu-s, 8/menu phobia.
-    // Preserve its 838x535 proportions, sidebar, panel coordinates and rose accent.
-    const ImVec2 display = ImGui::GetIO().DisplaySize;
-    const float scale = std::min(1.0f, std::min((display.x - 24.0f) / 838.0f, (display.y - 24.0f) / 535.0f));
-    const float w = 838.0f * scale, h = 535.0f * scale;
-    const ImVec2 origin((display.x-w)*.5f, (display.y-h)*.5f);
-    ImGui::SetNextWindowPos(origin, ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(w,h), ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0,0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0,0,0,0));
-    ImGui::Begin("##phobia_menu", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    ImVec2 p = ImGui::GetWindowPos();
-    draw->AddRectFilled(p, ImVec2(p.x+w,p.y+h), IM_COL32(26,26,26,255), 0.0f);
-    draw->AddRectFilled(p, ImVec2(p.x+161*scale,p.y+h), IM_COL32(32,32,32,255), 0.0f);
-    draw->AddRect(p, ImVec2(p.x+w,p.y+h), IM_COL32(50,50,50,255), 0.0f);
-    draw->AddLine(ImVec2(p.x+161*scale,p.y+1),ImVec2(p.x+161*scale,p.y+h-1),IM_COL32(50,50,50,255),1.0f);
-    auto S=[&](float v){return v*scale;};
-    draw->AddText(ImVec2(p.x+S(24),p.y+S(26)),IM_COL32(110,110,110,255),"FROST");
-    draw->AddText(ImVec2(p.x+S(24),p.y+S(49)),IM_COL32(174,139,148,255),"CLI");
-    const char* groups[]={"Aimbot","Visuals","Miscellaneous"};
-    const float groupY[]={81,210,348};
-    for(int i=0;i<3;i++) draw->AddText(ImVec2(p.x+S(13),p.y+S(groupY[i])),IM_COL32(105,105,105,255),groups[i]);
-    const float tabY[]={99,136,174,228,266,304,369,407,445};
-    for(int i=0;i<9;i++){
-        ImVec2 a(p.x+S(9),p.y+S(tabY[i]-2)), b(p.x+S(152),p.y+S(tabY[i]+29));
-        if(menuTab==i) {
-            draw->AddRectFilled(a,b,IM_COL32(41,41,41,255),0);
-            draw->AddRectFilled(ImVec2(a.x,a.y+S(5)),ImVec2(a.x+S(2),b.y-S(5)),IM_COL32(174,139,148,255),2);
+static bool particles = true;
+static float dpi_scale = 1.0f;
+static int m_tabs = 0;
+static bool sourceMenuVisible = true;
+static float open_alpha = 1.0f;
+
+namespace render_ui {
+    void rage_tab() {
+        ImGui::SetCursorPos(ImVec2(169, 38));
+        ImGui::MenuChild("Override config", ImVec2(320, 57));
+        {
+            const char* type[] = { "Auto Snipers (G3SG1, SCAR-20, SC...)", "Types", "Select" };
+            static int combo = 0;
+            ImGui::Combo(" ", &combo, type, IM_ARRAYSIZE(type));
         }
-        ImGui::SetCursorScreenPos(a);
-        ImGui::InvisibleButton(menuTabs[i],ImVec2(S(143),S(31)));
-        if(ImGui::IsItemClicked()) menuTab=i;
-        draw->AddText(ImVec2(a.x+S(14),a.y+S(8)), menuTab==i?IM_COL32(255,255,255,255):IM_COL32(115,115,115,255), menuTabs[i]);
-    }
-    draw->AddRectFilled(ImVec2(p.x+S(9),p.y+S(486)),ImVec2(p.x+S(152),p.y+S(523)),IM_COL32(41,41,41,255),5);
-    draw->AddRect(ImVec2(p.x+S(9),p.y+S(486)),ImVec2(p.x+S(152),p.y+S(523)),IM_COL32(50,50,50,255),0);
-    draw->AddText(ImVec2(p.x+S(20),p.y+S(498)),IM_COL32(174,139,148,255),"F");
-    draw->AddText(ImVec2(p.x+S(49),p.y+S(490)),IM_COL32(255,255,255,255),"Frost-Cli");
-    draw->AddText(ImVec2(p.x+S(49),p.y+S(505)),IM_COL32(130,130,130,255),"Windows x64");
-    ImGui::SetCursorPos(ImVec2(S(169),S(38)));
-    // Content layout follows the source menu's exact panel positions and dimensions.
-    auto panel = [&](const char* name, ImVec2 pos, ImVec2 size, auto fn) {
-        ImGui::SetCursorPos(pos);
-        ImGui::BeginChild(name, ImVec2(S(size.x),S(size.y)), false, ImGuiWindowFlags_NoScrollbar);
-        ImDrawList* d=ImGui::GetWindowDrawList(); ImVec2 q=ImGui::GetWindowPos();
-        d->AddRectFilled(q,ImVec2(q.x+S(size.x),q.y+S(size.y)),IM_COL32(32,32,32,255),0);
-        d->AddRect(q,ImVec2(q.x+S(size.x),q.y+S(size.y)),IM_COL32(50,50,50,255),0);
-        ImGui::SetCursorPos(ImVec2(S(10),S(8))); ImGui::TextColored(ImVec4(.42f,.42f,.42f,1),"%s",name);
-        ImGui::SetCursorPos(ImVec2(S(10),S(29))); ImGui::PushItemWidth(-S(18)); fn(); ImGui::PopItemWidth();
         ImGui::EndChild();
-    };
-    const char* types[]={"Types","Auto Snipers","Select"};
-    if(menuTab==0) {
-        panel("Override config",ImVec2(S(169),S(38)),ImVec2(320,57),[&](){ImGui::Combo("##override",&menuCombo,types,3);});
-        panel("General",ImVec2(S(169),S(134)),ImVec2(320,240),[&](){
-            ImGui::Checkbox("Enable Particles",&menuChecks[0]); ImGui::SliderInt("Fov",&menuFov,0,100,"%d%%");
-            ImGui::Checkbox("Autofire",&menuChecks[7]); ImGui::Checkbox("Autowall",&menuChecks[1]);
-            ImGui::Checkbox("Silent aim",&menuChecks[2]); ImGui::Checkbox("Quick peek",&menuChecks[3]);
-        });
-        panel("Exploits",ImVec2(S(169),S(413)),ImVec2(320,107),[&](){
-            ImGui::Checkbox("Lag Peek",&menuChecks[4]); ImGui::Checkbox("Hide Shots",&menuChecks[5]); ImGui::Checkbox("Double Tab",&menuChecks[6]);
-        });
-        panel("Accuracy",ImVec2(S(505),S(38)),ImVec2(320,286),[&](){
-            ImGui::Checkbox("Automatic stop",&menuChecks[8]); ImGui::Combo("Combo",&menuCombo,types,3);
-            ImGui::Checkbox("Hitchance",&menuChecks[9]); ImGui::SliderInt("Hitchance value",&menuHit,0,100,"%d%%");
-            ImGui::SliderInt("Damage value",&menuDamage,0,100,"%d%%"); ImGui::SliderInt("Damage override value",&menuOverride,0,100,"%d%%");
-        });
-        panel("Misc",ImVec2(S(505),S(363)),ImVec2(320,157),[&](){
-            ImGui::Checkbox("Prefer a pont",&menuChecks[11]); ImGui::Checkbox("Prefer body aim",&menuChecks[12]); ImGui::Checkbox("ignore limbs when moving",&menuChecks[13]);
-        });
-    } else if(menuTab==6) {
-        panel("General",ImVec2(S(169),S(38)),ImVec2(320,240),[&](){
-            ImGui::TextDisabled("Interface"); ImGui::Checkbox("Show snowfall",&showSnowOnMenu);
-            ImGui::Checkbox("Enable snowfall",&autoSnow);
-            ImGui::Checkbox("Start menu visible",&menuChecks[14]);
-            ImGui::Separator(); ImGui::TextDisabled("Snow appearance");
-            ImGui::SliderInt("Particle count",&snowCount,0,300);
-            ImGui::SliderFloat("Fall speed",&snowSpeed,.1f,3.0f,"%.2fx");
-            ImGui::SliderFloat("Flake size",&snowSize,.3f,2.5f,"%.2fx");
-            ImGui::SliderFloat("Wind drift",&snowWind,-2.0f,2.0f,"%.2f");
-        });
-        panel("About",ImVec2(S(505),S(38)),ImVec2(320,240),[&](){
-            ImGui::Text("Frost-Cli"); ImGui::TextDisabled("Windows x64");
-            ImGui::Separator(); ImGui::TextWrapped("A compact desktop command workspace with an animated snowfall background.");
-            if(ImGui::Button("Reset snow settings")){snowCount=105;snowSpeed=1;snowSize=1;snowWind=.35f;autoSnow=true;showSnowOnMenu=true;}
-        });
-    } else {
-        panel(menuTabs[menuTab],ImVec2(S(169),S(38)),ImVec2(320,240),[&](){
-            ImGui::TextDisabled("Options");
-            if(menuTab==1) {
-                ImGui::Checkbox("Enable advanced profile",&menuChecks[1]);
-                ImGui::Checkbox("Use alternate profile",&menuChecks[2]);
-                ImGui::SliderInt("Profile strength",&menuFov,0,100,"%d%%");
-            } else if(menuTab==2) {
-                ImGui::Checkbox("Show player labels",&menuChecks[3]);
-                ImGui::Checkbox("Highlight teammates",&menuChecks[4]);
-                ImGui::Checkbox("Show distance",&menuChecks[5]);
-            } else if(menuTab==3) {
-                ImGui::Checkbox("World indicators",&menuChecks[6]);
-                ImGui::Checkbox("Show item markers",&menuChecks[7]);
-                ImGui::Checkbox("Show objective markers",&menuChecks[8]);
-            } else if(menuTab==4) {
-                ImGui::Checkbox("Enable visual effects",&menuChecks[9]);
-                ImGui::Checkbox("Reduced motion",&menuChecks[10]);
-                ImGui::SliderFloat("Effect intensity",&snowSize,.3f,2.5f,"%.2fx");
-            } else if(menuTab==5) {
-                ImGui::Checkbox("Compact layout",&menuChecks[11]);
-                ImGui::Checkbox("Show status bar",&menuChecks[12]);
-                ImGui::Checkbox("Keep on top",&menuChecks[13]);
-            } else if(menuTab==7) {
-                ImGui::TextWrapped("Inventory panel"); ImGui::TextDisabled("No items loaded.");
-                ImGui::Button("Refresh");
-            } else if(menuTab==8) {
-                ImGui::TextWrapped("Configuration profiles");
-                ImGui::Button("Load default"); ImGui::SameLine(); ImGui::Button("Save current");
-            }
-        });
-        panel("Details",ImVec2(S(505),S(38)),ImVec2(320,240),[&](){
-            ImGui::TextDisabled("Frost-Cli");
-            ImGui::Separator();
-            ImGui::TextWrapped("These controls update the local interface preview only.");
-        });
+
+        ImGui::SetCursorPos(ImVec2(169, 134));
+        ImGui::MenuChild("General", ImVec2(320, 240));
+        {
+            static bool active = true;
+            static bool inactive = false;
+            ImGui::Spacing();
+            ImGui::Checkbox("Enable Particles", &particles);
+            static int procent = 60;
+            ImGui::SliderInt("Fov", &procent, 0, 100, "%d%%");
+            ImGui::Checkbox("Autofire", &inactive);
+            ImGui::Checkbox("Autowall", &active);
+            ImGui::Checkbox("Silent aim", &active);
+            ImGui::Checkbox("Quick peek", &active);
+        }
+        ImGui::EndChild();
+
+        ImGui::SetCursorPos(ImVec2(169, 413));
+        ImGui::MenuChild("Exploits", ImVec2(320, 107));
+        {
+            static bool active = true;
+            ImGui::Spacing();
+            ImGui::Checkbox("Lag Peek", &active);
+            ImGui::Checkbox("Hide Shots", &active);
+            ImGui::Checkbox("Double Tab", &active);
+        }
+        ImGui::EndChild();
+
+        ImGui::SetCursorPos(ImVec2(505, 38));
+        ImGui::MenuChild("Accuracy", ImVec2(320, 286));
+        {
+            static bool active = true;
+            const char* type[] = { "Type", "Types", "Select" };
+            static int combo = 0;
+            ImGui::Spacing();
+            ImGui::Checkbox("Automatic stop", &active);
+            ImGui::Combo("Combo", &combo, type, IM_ARRAYSIZE(type));
+            ImGui::Checkbox("Hitchance", &active);
+            static int procentw = 60;
+            ImGui::SliderInt("Hitchance value", &procentw, 0, 100, "%d%%");
+            static int procente = 20;
+            ImGui::SliderInt("Damage value", &procente, 0, 100, "%d%%");
+            static int procent = 56;
+            ImGui::SliderInt("Damage override value", &procent, 0, 100, "%d%%");
+        }
+        ImGui::EndChild();
+
+        ImGui::SetCursorPos(ImVec2(505, 363));
+        ImGui::MenuChild("Misc", ImVec2(320, 157));
+        {
+            static bool inactive = false;
+            static bool active = true;
+            ImGui::Spacing();
+            ImGui::Checkbox("Prefer a pont", &inactive);
+            ImGui::Checkbox("Prefer body aim", &active);
+            ImGui::Checkbox("ignore limbs when moving", &active);
+        }
+        ImGui::EndChild();
     }
-    ImGui::End();
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar(3);
+
+    void Particles() {
+        if (!particles) return;
+        const ImVec2 screen_size = ImGui::GetIO().DisplaySize;
+        static ImVec2 particle_pos[100]{};
+        static ImVec2 particle_target_pos[100]{};
+        static float particle_speed[100]{};
+        static float particle_radius[100]{};
+        for (int i = 1; i < 50; ++i) {
+            if (particle_pos[i].x == 0 || particle_pos[i].y == 0) {
+                particle_pos[i].x = (float)(rand() % (int)std::max(1.0f, screen_size.x) + 1);
+                particle_pos[i].y = 15.0f;
+                particle_speed[i] = (float)(1 + rand() % 25);
+                particle_radius[i] = (float)(rand() % 4);
+                particle_target_pos[i].x = (float)(rand() % (int)std::max(1.0f, screen_size.x));
+                particle_target_pos[i].y = screen_size.y * 2.0f;
+            }
+            particle_pos[i] = ImLerp(particle_pos[i], particle_target_pos[i],
+                ImGui::GetIO().DeltaTime * (particle_speed[i] / 60.0f));
+            if (particle_pos[i].y > screen_size.y) particle_pos[i] = ImVec2(0, 0);
+            ImGui::GetWindowDrawList()->AddCircleFilled(particle_pos[i], particle_radius[i],
+                IM_COL32(174, 139, 148, 128));
+        }
+    }
+
+    void RenderTab() {
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImVec2 pos = ImGui::GetWindowPos();
+        const ImU32 muted = IM_COL32(105, 105, 105, (int)(255 * ImGui::GetStyle().Alpha));
+        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 81), muted, "Aimbot");
+        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 210), muted, "Visuals");
+        draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 348), muted, "Miscellaneous");
+
+        ImGui::SetCursorPos(ImVec2(13, 99));
+        if (ImGui::Rendertab("r", "Legit Bot", !m_tabs)) m_tabs = 0;
+        ImGui::SetCursorPos(ImVec2(13, 136));
+        if (ImGui::Rendertab("e", "Rage Bot", m_tabs == 1)) m_tabs = 1;
+        ImGui::SetCursorPos(ImVec2(13, 174));
+        if (ImGui::Rendertab("a", "Anti-Aims", m_tabs == 2)) m_tabs = 2;
+        ImGui::SetCursorPos(ImVec2(13, 228));
+        if (ImGui::Rendertab("x", "Players", m_tabs == 3)) m_tabs = 3;
+        ImGui::SetCursorPos(ImVec2(13, 266));
+        if (ImGui::Rendertab("w", "World", m_tabs == 4)) m_tabs = 4;
+        ImGui::SetCursorPos(ImVec2(13, 304));
+        if (ImGui::Rendertab("v", "View", m_tabs == 5)) m_tabs = 5;
+        ImGui::SetCursorPos(ImVec2(13, 369));
+        if (ImGui::Rendertab("z", "Main", m_tabs == 6)) m_tabs = 6;
+        ImGui::SetCursorPos(ImVec2(13, 407));
+        if (ImGui::Rendertab("s", "Inventory", m_tabs == 7)) m_tabs = 7;
+        ImGui::SetCursorPos(ImVec2(13, 445));
+        if (ImGui::Rendertab("c", "Configs", m_tabs == 8)) m_tabs = 8;
+        switch (m_tabs) {
+        case 0: rage_tab(); break;
+        case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8: break;
+        }
+    }
+
+    void user_info() {
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImVec2 pos = ImGui::GetWindowPos();
+        draw->AddRectFilled(ImVec2(pos.x + 9, pos.y + 486), ImVec2(pos.x + 152, pos.y + 523),
+            IM_COL32(41, 41, 41, (int)(255 * ImGui::GetStyle().Alpha)), 5.0f);
+        draw->AddRect(ImVec2(pos.x + 9, pos.y + 486), ImVec2(pos.x + 152, pos.y + 523),
+            IM_COL32(50, 50, 50, (int)(255 * ImGui::GetStyle().Alpha)), 5.0f);
+        draw->AddText(ImVec2(pos.x + 49, pos.y + 488), IM_COL32(105,105,105,255), "(Frost-Cli)");
+        draw->AddText(ImVec2(pos.x + 49, pos.y + 503), IM_COL32(255,255,255,255), "Windows x64");
+        draw->AddCircleFilled(ImVec2(pos.x + 29, pos.y + 504), 12.0f, IM_COL32(174,139,148,255));
+        draw->AddText(ImVec2(pos.x + 25, pos.y + 497), IM_COL32(255,255,255,255), "F");
+    }
+
+    void Decoration() {
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImVec2 pos = ImGui::GetWindowPos();
+        const int alpha = (int)(255 * ImGui::GetStyle().Alpha);
+        draw->AddRectFilled(ImVec2(pos.x, pos.y), ImVec2(pos.x + 161, pos.y + 535),
+            IM_COL32(32,32,32,alpha), 10.0f, ImDrawFlags_RoundCornersLeft);
+        draw->AddRect(ImVec2(pos.x, pos.y), ImVec2(pos.x + 161, pos.y + 535),
+            IM_COL32(50,50,50,alpha), 10.0f, ImDrawFlags_RoundCornersLeft);
+        draw->AddRectFilled(ImVec2(pos.x + 160, pos.y), ImVec2(pos.x + 838, pos.y + 535),
+            IM_COL32(26,26,26,alpha), 10.0f, ImDrawFlags_RoundCornersRight);
+        draw->AddRect(ImVec2(pos.x + 160, pos.y), ImVec2(pos.x + 838, pos.y + 535),
+            IM_COL32(50,50,50,alpha), 10.0f, ImDrawFlags_RoundCornersRight);
+        draw->AddText(poppins, 20.0f, ImVec2(pos.x + 23, pos.y + 27), IM_COL32(245,245,245,alpha), "FROST-CLI");
+    }
+
+    void Render() {
+        open_alpha = ImClamp(open_alpha + (2.0f * ImGui::GetIO().DeltaTime * (sourceMenuVisible ? 1.5f : -1.5f)), 0.0f, 1.0f);
+        if (open_alpha <= 0.01f) return;
+        const ImVec2 display = ImGui::GetIO().DisplaySize;
+        const float scale = std::min(1.0f, std::min((display.x - 24.0f) / 838.0f, (display.y - 24.0f) / 535.0f));
+        const ImVec2 size(838.0f * scale, 535.0f * scale);
+        ImGui::SetNextWindowPos(ImVec2((display.x-size.x)*0.5f, (display.y-size.y)*0.5f), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, open_alpha);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0,0));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0,0,0,0));
+        ImGui::Begin("Dear ImGui", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
+            ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+        Decoration();
+        RenderTab();
+        user_info();
+        Particles();
+        ImGui::End();
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(4);
+    }
+}
+
+static void DrawUI() {
+    render_ui::Render();
 }
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     SetUnhandledExceptionFilter(FrostUnhandledException);
