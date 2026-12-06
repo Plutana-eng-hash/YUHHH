@@ -29,6 +29,9 @@ static ID3D11DeviceContext* g_context = nullptr;
 static IDXGISwapChain* g_swapChain = nullptr;
 static ID3D11RenderTargetView* g_renderTarget = nullptr;
 static bool g_running = true;
+static bool g_imguiReady = false;
+static bool g_menuVisible = true;
+static bool g_insertWasDown = false;
 
 static void CreateRenderTarget() {
     ID3D11Texture2D* backBuffer = nullptr;
@@ -60,6 +63,12 @@ static bool CreateDeviceD3D(HWND hwnd) {
     const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0 };
     HRESULT hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
         levels, 2, D3D11_SDK_VERSION, &desc, &g_swapChain, &g_device, &level, &g_context);
+    // Software fallback keeps the app usable on machines where hardware D3D is unavailable.
+    if (FAILED(hr)) {
+        CleanupDeviceD3D();
+        hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags,
+            levels, 2, D3D11_SDK_VERSION, &desc, &g_swapChain, &g_device, &level, &g_context);
+    }
     if (FAILED(hr)) return false;
     CreateRenderTarget();
     return g_renderTarget != nullptr;
@@ -72,13 +81,25 @@ static void CleanupDeviceD3D() {
 }
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
 static LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam)) return 1;
+    if (g_imguiReady && ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam)) return 1;
     switch (msg) {
+    case WM_HOTKEY:
+        if (wParam == 1) {
+            g_menuVisible = !g_menuVisible;
+            if (g_menuVisible) {
+                ShowWindow(hwnd, SW_SHOWNA);
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, GetSystemMetrics(SM_CXSCREEN),
+                    GetSystemMetrics(SM_CYSCREEN), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            } else {
+                ShowWindow(hwnd, SW_HIDE);
+            }
+        }
+        return 0;
     case WM_SIZE:
-        if (g_device && wParam != SIZE_MINIMIZED) {
+        if (g_device && g_swapChain && wParam != SIZE_MINIMIZED) {
             CleanupRenderTarget();
-            g_swapChain->ResizeBuffers(0, (UINT)LOWORD(lParam), (UINT)HIWORD(lParam), DXGI_FORMAT_UNKNOWN, 0);
-            CreateRenderTarget();
+            if (SUCCEEDED(g_swapChain->ResizeBuffers(0, (UINT)LOWORD(lParam),
+                (UINT)HIWORD(lParam), DXGI_FORMAT_UNKNOWN, 0))) CreateRenderTarget();
         }
         return 0;
     case WM_SYSCOMMAND:
@@ -107,6 +128,7 @@ static void Theme() {
     s.WindowRounding = 12; s.ChildRounding = 10; s.FrameRounding = 7;
     s.PopupRounding = 8; s.ScrollbarRounding = 8; s.GrabRounding = 7;
     s.WindowPadding = ImVec2(22, 20); s.FramePadding = ImVec2(12, 8);
+    s.Colors[ImGuiCol_WindowBg].w = 0.0f;
     s.ItemSpacing = ImVec2(10, 10); s.WindowBorderSize = 0; s.FrameBorderSize = 0;
     ImVec4* c = s.Colors;
     c[ImGuiCol_Text] = ImVec4(.86f,.93f,1,1);
@@ -171,7 +193,8 @@ static void Panel(const char* title, const char* subtitle) {
 static void DrawUI() {
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(0,0)); ImGui::SetNextWindowSize(io.DisplaySize);
-    ImGui::Begin("Frost-Cli", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings);
+    ImGui::Begin("Frost-Cli", nullptr, ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
+        ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground);
     ImGui::BeginChild("sidebar", ImVec2(205,0), true);
     ImGui::TextColored(ImVec4(.45f,.80f,1,1), "* FROST");
     ImGui::SameLine(); ImGui::TextDisabled("CLI");
@@ -230,27 +253,112 @@ static void DrawUI() {
 }
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     WNDCLASSEX wc{sizeof(WNDCLASSEX), CS_CLASSDC, WndProc, 0, 0, instance, nullptr, nullptr, nullptr, nullptr, _T("FrostCliWindow"), nullptr};
-    RegisterClassEx(&wc);
-    HWND hwnd = CreateWindow(wc.lpszClassName, _T("Frost-Cli"), WS_OVERLAPPEDWINDOW, 100, 100, 1120, 760, nullptr, nullptr, wc.hInstance, nullptr);
-    if (!CreateDeviceD3D(hwnd)) { CleanupDeviceD3D(); DestroyWindow(hwnd); UnregisterClass(wc.lpszClassName, wc.hInstance); return 1; }
-    ShowWindow(hwnd, SW_SHOWDEFAULT); UpdateWindow(hwnd);
-    IMGUI_CHECKVERSION(); ImGui::CreateContext();
+    if (!RegisterClassEx(&wc)) {
+        MessageBox(nullptr, _T("Could not register the Frost-Cli window class."), _T("Frost-Cli startup error"), MB_ICONERROR | MB_OK);
+        return 1;
+    }
+
+    const int screenW = GetSystemMetrics(SM_CXSCREEN);
+    const int screenH = GetSystemMetrics(SM_CYSCREEN);
+    HWND hwnd = CreateWindowEx(
+        WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW,
+        wc.lpszClassName, _T("Frost-Cli"),
+        WS_POPUP, 0, 0, screenW, screenH, nullptr, nullptr, wc.hInstance, nullptr);
+    if (!hwnd) {
+        MessageBox(nullptr, _T("Could not create the Frost-Cli overlay window."), _T("Frost-Cli startup error"), MB_ICONERROR | MB_OK);
+        UnregisterClass(wc.lpszClassName, wc.hInstance);
+        return 1;
+    }
+
+    // Pure black is the transparent color key; all Frost UI pixels remain visible.
+    SetLayeredWindowAttributes(hwnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
+
+    if (!CreateDeviceD3D(hwnd)) {
+        CleanupDeviceD3D();
+        MessageBox(hwnd, _T("Direct3D 11 initialization failed. Update your graphics driver and try again."),
+            _T("Frost-Cli graphics error"), MB_ICONERROR | MB_OK);
+        DestroyWindow(hwnd);
+        UnregisterClass(wc.lpszClassName, wc.hInstance);
+        return 1;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
     poppins = ImGui::GetIO().Fonts->Fonts[0];
     font_icon = ImGui::GetIO().Fonts->Fonts[0];
     Theme();
-    ImGui_ImplWin32_Init(hwnd); ImGui_ImplDX11_Init(g_device, g_context);
+
+    if (!ImGui_ImplWin32_Init(hwnd) || !ImGui_ImplDX11_Init(g_device, g_context)) {
+        MessageBox(hwnd, _T("Dear ImGui could not initialize its Windows/DirectX backends."),
+            _T("Frost-Cli startup error"), MB_ICONERROR | MB_OK);
+        ImGui_ImplWin32_Shutdown();
+        ImGui::DestroyContext();
+        CleanupDeviceD3D();
+        DestroyWindow(hwnd);
+        UnregisterClass(wc.lpszClassName, wc.hInstance);
+        return 1;
+    }
+    g_imguiReady = true;
+
+    if (!RegisterHotKey(hwnd, 1, MOD_NOREPEAT, VK_INSERT)) {
+        // Fallback polling below still supports Insert if Windows cannot register the hotkey.
+        AddLine("Insert hotkey registration unavailable; using keyboard polling fallback.");
+    }
+
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, screenW, screenH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    UpdateWindow(hwnd);
+
     while (g_running) {
-        MSG msg; while (PeekMessage(&msg, nullptr, 0U, 0U, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessage(&msg); }
+        MSG msg;
+        while (PeekMessage(&msg, nullptr, 0U, 0U, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        }
         if (!g_running) break;
-        ImGui_ImplDX11_NewFrame(); ImGui_ImplWin32_NewFrame(); ImGui::NewFrame();
-        Snowfall(); DrawUI(); ImGui::Render();
-        const float clear[4] = { .025f,.055f,.105f,1.f };
+
+        // Keep the message loop alive while hidden so the global hotkey still works.
+        if (!g_menuVisible) {
+            const bool insertDown = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
+            if (insertDown && !g_insertWasDown) {
+                g_menuVisible = true;
+                ShowWindow(hwnd, SW_SHOWNA);
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, GetSystemMetrics(SM_CXSCREEN),
+                    GetSystemMetrics(SM_CYSCREEN), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+            g_insertWasDown = insertDown;
+            Sleep(10);
+            continue;
+        }
+
+        ImGui_ImplDX11_NewFrame();
+        ImGui_ImplWin32_NewFrame();
+        ImGui::NewFrame();
+        Snowfall();
+        DrawUI();
+        ImGui::Render();
+
+        const float clear[4] = { 0.f, 0.f, 0.f, 1.f };
         g_context->OMSetRenderTargets(1, &g_renderTarget, nullptr);
         g_context->ClearRenderTargetView(g_renderTarget, clear);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
         g_swapChain->Present(1, 0);
+
+        const bool insertDown = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
+        if (insertDown && !g_insertWasDown) {
+            g_menuVisible = false;
+            ShowWindow(hwnd, SW_HIDE);
+        }
+        g_insertWasDown = insertDown;
     }
-    ImGui_ImplDX11_Shutdown(); ImGui_ImplWin32_Shutdown(); ImGui::DestroyContext();
-    CleanupDeviceD3D(); DestroyWindow(hwnd); UnregisterClass(wc.lpszClassName, wc.hInstance);
+
+    UnregisterHotKey(hwnd, 1);
+    g_imguiReady = false;
+    ImGui_ImplDX11_Shutdown();
+    ImGui_ImplWin32_Shutdown();
+    ImGui::DestroyContext();
+    CleanupDeviceD3D();
+    DestroyWindow(hwnd);
+    UnregisterClass(wc.lpszClassName, wc.hInstance);
     return 0;
 }
