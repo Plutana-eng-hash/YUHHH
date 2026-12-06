@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <winhttp.h>
 #include <cstdio>
 #include <d3d11.h>
 #include <tchar.h>
@@ -25,6 +26,7 @@ ImFont* font_icon = nullptr;
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "winhttp.lib")
 
 static ID3D11Device* g_device = nullptr;
 static ID3D11DeviceContext* g_context = nullptr;
@@ -281,6 +283,73 @@ static int menuFov = 100, menuHit = 0, menuDamage = 20, menuOverride = 56;
 static int menuTab = 0;
 static int menuTab = 0;
 
+
+static bool g_authenticated = false;
+static char g_loginUser[64] = {};
+static char g_loginPassword[128] = {};
+static char g_authToken[256] = {};
+static char g_loginMessage[160] = "Sign in to continue";
+static std::string JsonEscape(const char* input) {
+    std::string out;
+    for (const unsigned char* p = (const unsigned char*)input; *p; ++p) {
+        if (*p == '"' || *p == '\\') { out.push_back('\\'); out.push_back((char)*p); }
+        else if (*p == '\n') out += "\\n";
+        else if (*p == '\r') out += "\\r";
+        else if (*p < 0x20) { char b[7]; sprintf_s(b, "\\u%04x", *p); out += b; }
+        else out.push_back((char)*p);
+    }
+    return out;
+}
+static bool FrostLoginRequest() {
+    const wchar_t* host = L"frost-cli-auth.bu1ttickler69420.workers.dev";
+    HINTERNET session = WinHttpOpen(L"Frost-Cli/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) { strcpy_s(g_loginMessage, "Could not initialize secure connection"); return false; }
+    WinHttpSetTimeouts(session, 5000, 5000, 8000, 8000);
+    HINTERNET connection = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    HINTERNET request = connection ? WinHttpOpenRequest(connection, L"POST", L"/login", nullptr,
+        WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
+    std::string body = "{\"username\":\"" + JsonEscape(g_loginUser) +
+        "\",\"password\":\"" + JsonEscape(g_loginPassword) + "\"}";
+    bool ok = false;
+    if (request) {
+        const wchar_t* headers = L"Content-Type: application/json\r\n";
+        if (WinHttpSendRequest(request, headers, (DWORD)-1L, (LPVOID)body.data(),
+            (DWORD)body.size(), (DWORD)body.size(), 0) && WinHttpReceiveResponse(request, nullptr)) {
+            DWORD status = 0, size = sizeof(status);
+            WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
+            std::string response;
+            DWORD available = 0;
+            while (WinHttpQueryDataAvailable(request, &available) && available) {
+                std::vector<char> chunk(available + 1, 0); DWORD read = 0;
+                if (!WinHttpReadData(request, chunk.data(), available, &read) || !read) break;
+                response.append(chunk.data(), read);
+            }
+            if (status >= 200 && status < 300) {
+                const std::string key = "\"token\":\"";
+                size_t at = response.find(key);
+                if (at != std::string::npos) {
+                    at += key.size(); size_t end = response.find('"', at);
+                    if (end != std::string::npos && end - at < sizeof(g_authToken)) {
+                        memcpy(g_authToken, response.data() + at, end - at);
+                        g_authToken[end - at] = 0; ok = true;
+                    }
+                }
+                if (ok) strcpy_s(g_loginMessage, "Login successful");
+                else strcpy_s(g_loginMessage, "Unexpected response from auth service");
+            } else if (status == 401) strcpy_s(g_loginMessage, "Incorrect username or password");
+            else if (status == 429) strcpy_s(g_loginMessage, "Too many attempts. Try again shortly");
+            else strcpy_s(g_loginMessage, "Authentication service rejected the request");
+        } else strcpy_s(g_loginMessage, "Connection failed. Check your internet connection");
+    } else strcpy_s(g_loginMessage, "Could not open secure connection");
+    if (request) WinHttpCloseHandle(request);
+    if (connection) WinHttpCloseHandle(connection);
+    WinHttpCloseHandle(session);
+    SecureZeroMemory(g_loginPassword, sizeof(g_loginPassword));
+    return ok;
+}
+
 namespace render_ui {
     static void SliderSetting(const char* label, const char* id, int* value, int minValue, int maxValue, const char* format = "%d") {
         ImGui::TextDisabled("%s", label);
@@ -451,7 +520,56 @@ namespace render_ui {
         draw->AddText(poppins, 20.0f, ImVec2(pos.x + 23, pos.y + 27), IM_COL32(245,245,245,alpha), "FROST-CLI");
     }
 
+    void login_screen() {
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImVec2 display = ImGui::GetIO().DisplaySize;
+        draw->AddRectFilled(ImVec2(0,0), display, IM_COL32(19,19,20,255));
+        draw->AddRectFilled(ImVec2(0,0), ImVec2(display.x, 5), IM_COL32(235,235,238,255));
+        const ImVec2 panelSize(410, 360);
+        const ImVec2 panelPos((display.x-panelSize.x)*0.5f,(display.y-panelSize.y)*0.5f);
+        draw->AddRectFilled(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y),
+            IM_COL32(29,29,31,255), 5.0f);
+        draw->AddRect(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y),
+            IM_COL32(68,68,72,255), 5.0f, 0, 1.0f);
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+28));
+        ImGui::PushFont(poppins);
+        ImGui::Text("FROST-CLI");
+        ImGui::PopFont();
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+58));
+        ImGui::TextDisabled("ACCOUNT AUTHENTICATION");
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+112));
+        ImGui::TextDisabled("USERNAME");
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+134));
+        ImGui::SetNextItemWidth(346);
+        ImGui::InputText("##login_username",g_loginUser,sizeof(g_loginUser));
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+190));
+        ImGui::TextDisabled("PASSWORD");
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+212));
+        ImGui::SetNextItemWidth(346);
+        ImGui::InputText("##login_password",g_loginPassword,sizeof(g_loginPassword),ImGuiInputTextFlags_Password);
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+274));
+        ImGui::SetNextItemWidth(346);
+        if (ImGui::Button("SUBMIT",ImVec2(346,38))) {
+            if (!g_loginUser[0] || !g_loginPassword[0]) strcpy_s(g_loginMessage,"Enter your username and password");
+            else if (FrostLoginRequest()) g_authenticated=true;
+        }
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+324));
+        ImGui::TextDisabled("%s",g_loginMessage);
+    }
+
     void Render() {
+        if (!g_authenticated) {
+            ImGui::SetNextWindowPos(ImVec2(0,0),ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize,ImGuiCond_Always);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,0.0f);
+            ImGui::Begin("Frost Login",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoSavedSettings|
+                ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
+            login_screen();
+            ImGui::End();
+            ImGui::PopStyleVar(2);
+            return;
+        }
         open_alpha = std::clamp(open_alpha + (2.0f * ImGui::GetIO().DeltaTime * (sourceMenuVisible ? 1.5f : -1.5f)), 0.0f, 1.0f);
         if (open_alpha <= 0.01f) return;
         // The native HWND is already 838x535. Match the ImGui root window
