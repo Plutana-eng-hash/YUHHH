@@ -11,7 +11,7 @@ add_executable(Frost-Cli WIN32
   imgui_draw.cpp
   imgui_tables.cpp
   imgui_widgets.cpp
-  imgui_demo.cpp
+  imgui_demo.cpp # Reference UI from the uploaded Dear ImGui project
   backends/imgui_impl_win32.cpp
   backends/imgui_impl_dx11.cpp
 )
