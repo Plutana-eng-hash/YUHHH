@@ -36,10 +36,17 @@ static bool g_insertWasDown = false;
 static char g_logPath[MAX_PATH]{};
 static void LogStartup(const char* message) {
     if (!g_logPath[0]) {
-        char temp[MAX_PATH]{};
-        DWORD n = GetTempPathA(MAX_PATH, temp);
-        if (!n || n >= MAX_PATH) return;
-        strcpy_s(g_logPath, temp);
+        // Store the diagnostic log beside the executable so it is easy to find.
+        DWORD n = GetModuleFileNameA(nullptr, g_logPath, MAX_PATH);
+        if (!n || n >= MAX_PATH) { g_logPath[0] = '\\0'; return; }
+        char* slash = strrchr(g_logPath, '\\\\');
+        char* forwardSlash = strrchr(g_logPath, '/');
+        if (forwardSlash && (!slash || forwardSlash > slash)) slash = forwardSlash;
+        if (!slash) { g_logPath[0] = '\\0'; return; }
+        slash[1] = '\\0';
+        if (strlen(g_logPath) + strlen("Frost-Cli-startup.log") >= MAX_PATH) {
+            g_logPath[0] = '\\0'; return;
+        }
         strcat_s(g_logPath, "Frost-Cli-startup.log");
     }
     FILE* file = nullptr;
