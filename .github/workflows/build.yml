@@ -31,17 +31,10 @@ jobs:
           if (!(Test-Path $exe)) { throw "Build did not produce $exe" }
           Get-Item $exe | Format-List Name,Length,FullName
 
-      - name: Package
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item build/Release/Frost-Cli.exe dist/
-          Compress-Archive -Path dist/Frost-Cli.exe -DestinationPath Frost-Cli-windows-x64.zip -Force
-
-      - name: Upload Frost-Cli
+      - name: Upload standalone executable
         uses: actions/upload-artifact@v4
         with:
-          name: Frost-Cli-windows-x64
-          path: Frost-Cli-windows-x64.zip
+          name: Frost-Cli.exe
+          path: build/Release/Frost-Cli.exe
           if-no-files-found: error
           retention-days: 30
