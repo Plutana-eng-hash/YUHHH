@@ -573,9 +573,11 @@ namespace render_ui {
         draw->AddRectFilled(ImVec2(pos.x + 9, pos.y + 486), ImVec2(pos.x + 152, pos.y + 523),
             IM_COL32(41, 41, 41, (int)(255 * ImGui::GetStyle().Alpha)), 5.0f);
         draw->AddText(ImVec2(pos.x + 49, pos.y + 488), IM_COL32(105,105,105,255), "(Frost-Cli)");
-        draw->AddText(ImVec2(pos.x + 49, pos.y + 503), IM_COL32(255,255,255,255), g_accountUsername[0] ? g_accountUsername : "Signed in");
+        char accountLabel[20]{}; sprintf_s(accountLabel, "%-.12s", g_accountUsername[0] ? g_accountUsername : "Signed in");
+        draw->AddText(ImVec2(pos.x + 49, pos.y + 503), IM_COL32(255,255,255,255), accountLabel);
         draw->AddCircleFilled(ImVec2(pos.x + 29, pos.y + 504), 12.0f, IM_COL32(174,139,148,255));
-        draw->AddText(ImVec2(pos.x + 25, pos.y + 497), IM_COL32(255,255,255,255), g_accountUsername[0] ? g_accountUsername : "F");
+        char avatar[2] = { g_accountUsername[0] ? (char)toupper((unsigned char)g_accountUsername[0]) : 'F', 0 };
+        draw->AddText(ImVec2(pos.x + 25, pos.y + 497), IM_COL32(255,255,255,255), avatar);
     }
 
     void Decoration() {
