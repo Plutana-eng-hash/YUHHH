@@ -626,31 +626,29 @@ namespace render_ui {
             bool names = g_espOptions.names.load();
             bool health = g_espOptions.health.load();
             bool distance = g_espOptions.distance.load();
-            bool snaplines = g_espOptions.snaplines.load();
-            unsigned int maxDistance = g_espOptions.maxDistance.load();
             if (ImGui::Checkbox("Enable player visuals", &enabled)) g_espOptions.enabled.store(enabled);
             if (ImGui::Checkbox("Bounding boxes", &boxes)) g_espOptions.boxes.store(boxes);
             if (ImGui::Checkbox("Player names", &names)) g_espOptions.names.store(names);
             if (ImGui::Checkbox("Health indicators", &health)) g_espOptions.health.store(health);
             if (ImGui::Checkbox("Distance", &distance)) g_espOptions.distance.store(distance);
-            if (ImGui::Checkbox("Snaplines", &snaplines)) g_espOptions.snaplines.store(snaplines);
-            int maxDistanceSetting = static_cast<int>(maxDistance);
-            ImGui::SetNextItemWidth(284.0f);
-            if (ImGui::SliderInt("Maximum distance", &maxDistanceSetting, 100, 5000))
-                g_espOptions.maxDistance.store(static_cast<unsigned int>(maxDistanceSetting));
-            ImGui::TextDisabled("Offset-driven overlay: %s", FrostEspStatus().c_str());
         }
         ImGui::EndChild();
 
         ImGui::SetCursorPos(ImVec2(505, 38));
-        ImGui::MenuChild("Display", ImVec2(320, 218));
+        ImGui::MenuChild("Overlay", ImVec2(320, 218));
         {
             ImGui::SetCursorPos(ImVec2(12, 12));
-            static bool skeleton = false, snaplines = false, teammates = false, visibleOnly = true;
-            ImGui::Checkbox("Skeleton", &skeleton);
-            ImGui::Checkbox("Snaplines", &snaplines);
-            ImGui::Checkbox("Show teammates", &teammates);
-            ImGui::Checkbox("Visible players only", &visibleOnly);
+            bool snaplines = g_espOptions.snaplines.load();
+            if (ImGui::Checkbox("Snaplines", &snaplines)) g_espOptions.snaplines.store(snaplines);
+            int maxDistance = static_cast<int>(g_espOptions.maxDistance.load());
+            ImGui::SetNextItemWidth(284.0f);
+            if (ImGui::SliderInt("Maximum distance", &maxDistance, 100, 5000))
+                g_espOptions.maxDistance.store(static_cast<unsigned int>(maxDistance));
+            ImGui::Spacing();
+            ImGui::TextDisabled("STATUS");
+            ImGui::TextWrapped("%s", FrostEspStatus().c_str());
+            ImGui::Spacing();
+            ImGui::TextDisabled("World-to-screen projection uses the live camera transform and viewport.");
         }
         ImGui::EndChild();
     }
