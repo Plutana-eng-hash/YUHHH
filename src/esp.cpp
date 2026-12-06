@@ -219,7 +219,7 @@ bool Attach() {
         processHandle = nullptr;
         return false;
     }
-    SetStatus("Attached · offsets loaded");
+    SetStatus("Attached - offsets loaded");
     return true;
 }
 
@@ -306,30 +306,45 @@ std::vector<PlayerSnapshot> SnapshotPlayers(u64& workspace, CameraPose& camera) 
     return players;
 }
 
+struct WindowCandidate {
+    DWORD pid;
+    HWND handle;
+    long long area;
+};
+
 BOOL CALLBACK FindGameWindowProc(HWND window, LPARAM parameter) {
-    auto* result = reinterpret_cast<std::pair<DWORD, HWND>*>(parameter);
+    auto* result = reinterpret_cast<WindowCandidate*>(parameter);
     DWORD pid = 0;
     GetWindowThreadProcessId(window, &pid);
-    if (pid != result->first || !IsWindowVisible(window) || GetWindow(window, GW_OWNER)) return TRUE;
+    if (pid != result->pid || !IsWindowVisible(window) || IsIconic(window) || GetWindow(window, GW_OWNER)) return TRUE;
     RECT client{};
     if (!GetClientRect(window, &client)) return TRUE;
-    if (client.right - client.left < 400 || client.bottom - client.top < 250) return TRUE;
-    result->second = window;
-    return FALSE;
+    int width = client.right - client.left;
+    int height = client.bottom - client.top;
+    if (width < 400 || height < 250) return TRUE;
+    long long area = static_cast<long long>(width) * height;
+    if (area > result->area) {
+        result->handle = window;
+        result->area = area;
+    }
+    return TRUE;
 }
 
 void FitOverlay() {
-    std::pair<DWORD, HWND> target{ processId, nullptr };
+    WindowCandidate target{ processId, nullptr, 0 };
     EnumWindows(FindGameWindowProc, reinterpret_cast<LPARAM>(&target));
-    if (!target.second) return;
+    if (!target.handle) {
+        ShowWindow(overlayWindow, SW_HIDE);
+        return;
+    }
     RECT client{};
-    if (!GetClientRect(target.second, &client)) return;
+    if (!GetClientRect(target.handle, &client)) return;
     POINT origin{ 0, 0 };
-    ClientToScreen(target.second, &origin);
+    ClientToScreen(target.handle, &origin);
     int width = client.right - client.left;
     int height = client.bottom - client.top;
     if (width <= 0 || height <= 0) return;
-    gameWindow = target.second;
+    gameWindow = target.handle;
     screenWidth = width;
     screenHeight = height;
     SetWindowPos(overlayWindow, HWND_TOPMOST, origin.x, origin.y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -472,8 +487,8 @@ void Run() {
         if (now - lastSnapshot >= std::chrono::milliseconds(100)) {
             players = SnapshotPlayers(workspace, camera);
             lastSnapshot = now;
-            if (!workspace) SetStatus("Attached · waiting for Workspace");
-            else SetStatus("Attached · live player data");
+            if (!workspace) SetStatus("Attached - waiting for Workspace");
+            else SetStatus("Attached - live player data");
         }
         DrawOverlay(players, camera);
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
