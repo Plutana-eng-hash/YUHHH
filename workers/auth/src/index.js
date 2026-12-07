@@ -96,8 +96,8 @@ export default {
       return json({ error: "Not found" }, 404);
     }
 
-    if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD || !env.AUTH_SECRET) {
-      return json({ error: "Authentication service is not configured" }, 503);
+    if (!env.AUTH_SECRET) {
+      return json({ error: "Authentication signing secret is not configured" }, 503);
     }
 
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -117,14 +117,15 @@ export default {
       return json({ error: "Invalid request" }, 400);
     }
 
-    let testLogin = false;
-    testLogin = body.username.trim().toLowerCase() === "plutana-eng" && body.password === "1"; // TEST LOGIN: comment out this line to disable
-    const valid = testLogin || (constantTimeEqual(body.username.trim().toLowerCase(), env.ADMIN_USERNAME.trim().toLowerCase()) &&
+    const testLogin = body.username.trim().toLowerCase() === "plutana-eng" && body.password === "1"; // TEST LOGIN: comment out this line to disable
+    const configuredAdmin = typeof env.ADMIN_USERNAME === "string" && typeof env.ADMIN_PASSWORD === "string";
+    const valid = testLogin || (configuredAdmin &&
+      constantTimeEqual(body.username.trim().toLowerCase(), env.ADMIN_USERNAME.trim().toLowerCase()) &&
       constantTimeEqual(body.password.trim(), env.ADMIN_PASSWORD.trim()));
     if (!valid) return json({ error: "Invalid username or password" }, 401);
 
     attempts.delete(ip);
-    const token = await makeToken(env.ADMIN_USERNAME, env.AUTH_SECRET);
+    const token = await makeToken(testLogin ? body.username.trim() : env.ADMIN_USERNAME, env.AUTH_SECRET);
     return json({ token, expires_in: 43200 });
   },
 };
