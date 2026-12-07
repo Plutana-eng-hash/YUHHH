@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <winhttp.h>
+#include <wincrypt.h>
 #include <cstdio>
 #include <d3d11.h>
 #include <tchar.h>
@@ -28,6 +29,7 @@ ImFont* font_icon = nullptr;
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "crypt32.lib")
 
 
 #include <fstream>
@@ -464,6 +466,79 @@ static char g_loginPassword[128] = {};
 static char g_authToken[256] = {};
 static char g_loginMessage[160] = "Sign in to continue";
 static char g_accountUsername[64] = {};
+
+static fs::path FrostSessionPath() {
+    const char* local = std::getenv("LOCALAPPDATA");
+    if (!local || !*local) return {};
+    fs::path dir = fs::path(local) / "Frost-Cli";
+    std::error_code ec; fs::create_directories(dir, ec);
+    return dir / "session.bin";
+}
+static bool FrostSaveSession() {
+    fs::path path = FrostSessionPath();
+    if (path.empty() || !g_authToken[0] || !g_accountUsername[0]) return false;
+    std::string plain = std::string(g_accountUsername) + "\n" + g_authToken;
+    DATA_BLOB input{ (DWORD)plain.size(), (BYTE*)plain.data() }, output{};
+    if (!CryptProtectData(&input, L"Frost-Cli session", nullptr, nullptr, nullptr,
+        CRYPTPROTECT_UI_FORBIDDEN, &output)) return false;
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    bool ok = out.write((const char*)output.pbData, output.cbData).good();
+    LocalFree(output.pbData);
+    return ok;
+}
+static void FrostDeleteSession() {
+    fs::path path = FrostSessionPath();
+    if (!path.empty()) { std::error_code ec; fs::remove(path, ec); }
+}
+static bool FrostValidateSession(const std::string& token) {
+    const wchar_t* host = L"frost-cli-auth.bu1ttickler69420.workers.dev";
+    HINTERNET session = WinHttpOpen(L"Frost-Cli/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return false;
+    WinHttpSetTimeouts(session, 4000, 4000, 6000, 6000);
+    HINTERNET connection = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    HINTERNET request = connection ? WinHttpOpenRequest(connection, L"POST", L"/session", nullptr,
+        WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
+    std::string body = "{\"token\":\"" + token + "\"}";
+    bool valid = false;
+    if (request) {
+        const wchar_t* headers = L"Content-Type: application/json\r\n";
+        if (WinHttpSendRequest(request, headers, (DWORD)-1L, (LPVOID)body.data(),
+            (DWORD)body.size(), (DWORD)body.size(), 0) && WinHttpReceiveResponse(request, nullptr)) {
+            DWORD status = 0, size = sizeof(status);
+            WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
+            valid = status == 200;
+        }
+    }
+    if (request) WinHttpCloseHandle(request);
+    if (connection) WinHttpCloseHandle(connection);
+    WinHttpCloseHandle(session);
+    return valid;
+}
+static void FrostRestoreSession() {
+    fs::path path = FrostSessionPath();
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return;
+    std::vector<BYTE> encrypted((std::istreambuf_iterator<char>(in)), {});
+    if (encrypted.empty() || encrypted.size() > 4096) { FrostDeleteSession(); return; }
+    DATA_BLOB input{ (DWORD)encrypted.size(), encrypted.data() }, output{};
+    if (!CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr,
+        CRYPTPROTECT_UI_FORBIDDEN, &output)) { FrostDeleteSession(); return; }
+    std::string plain((char*)output.pbData, output.cbData);
+    LocalFree(output.pbData);
+    size_t split = plain.find('\n');
+    if (split == std::string::npos || split >= sizeof(g_accountUsername)) { FrostDeleteSession(); return; }
+    std::string username = plain.substr(0, split), token = plain.substr(split + 1);
+    if (username.empty() || token.empty() || token.size() >= sizeof(g_authToken) || !FrostValidateSession(token)) {
+        FrostDeleteSession(); return;
+    }
+    strcpy_s(g_accountUsername, username.c_str());
+    strcpy_s(g_authToken, token.c_str());
+    g_authenticated = true;
+    strcpy_s(g_loginMessage, "Welcome back");
+}
+
 static std::string JsonEscape(const char* input) {
     std::string out;
     for (const unsigned char* p = (const unsigned char*)input; *p; ++p) {
@@ -511,11 +586,11 @@ static bool FrostLoginRequest() {
                         g_authToken[end - at] = 0; ok = true;
                     }
                 }
-                if (ok) { strcpy_s(g_loginMessage, "Login successful"); strcpy_s(g_accountUsername, g_loginUser); }
+                if (ok) { strcpy_s(g_loginMessage, "Login successful"); strcpy_s(g_accountUsername, g_loginUser); FrostSaveSession(); }
                 else strcpy_s(g_loginMessage, "Unexpected response from auth service");
             } else if (status == 401) strcpy_s(g_loginMessage, "Incorrect username or password");
             else if (status == 429) strcpy_s(g_loginMessage, "Too many attempts. Try again shortly");
-            else strcpy_s(g_loginMessage, "Authentication service rejected the request");
+            else strcpy_s(g_loginMessage, "Sign-in rejected by Cloudflare. Check Worker secrets.");
         } else strcpy_s(g_loginMessage, "Connection failed. Check your internet connection");
     } else strcpy_s(g_loginMessage, "Could not open secure connection");
     if (request) WinHttpCloseHandle(request);
@@ -717,6 +792,7 @@ namespace render_ui {
             ImGui::Spacing();
             if (ImGui::Button("LOG OUT", ImVec2(150, 36))) {
                 SecureZeroMemory(g_authToken, sizeof(g_authToken));
+                FrostDeleteSession();
                 SecureZeroMemory(g_accountUsername, sizeof(g_accountUsername));
                 g_authenticated = false;
                 g_loginUser[0] = 0; g_loginPassword[0] = 0;
@@ -779,7 +855,7 @@ namespace render_ui {
             else if (FrostLoginRequest()) g_authenticated=true;
         }
         ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+310)); ImGui::TextDisabled("%s",g_loginMessage);
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+344)); ImGui::TextDisabled("Private administrator access - Cloudflare secured");
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+344)); ImGui::TextDisabled("Secure Cloudflare sign-in  |  Encrypted session memory");
     }
 
     void Render() {
@@ -838,6 +914,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
         MessageBoxA(nullptr, error.c_str(), "Frost-Cli offsets error", MB_OK | MB_ICONERROR);
         return 1;
     }
+    FrostRestoreSession();
     SetProcessDPIAware();
     WNDCLASSEX wc{sizeof(WNDCLASSEX), CS_CLASSDC, WndProc, 0, 0, instance, nullptr, nullptr, nullptr, nullptr, _T("FrostCliWindow"), nullptr};
     if (!RegisterClassEx(&wc)) {
