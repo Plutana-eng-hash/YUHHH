@@ -773,8 +773,7 @@ namespace render_ui {
         ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+174)); ImGui::TextDisabled("PASSWORD");
         ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+196)); ImGui::SetNextItemWidth(346);
         ImGui::InputText("##login_password",g_loginPassword,sizeof(g_loginPassword),ImGuiInputTextFlags_Password);
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+252)); ImGui::SetNextItemWidth(166);
-        ImGui::SetNextItemWidth(346);
+        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+252)); ImGui::SetNextItemWidth(346);
         if (ImGui::Button("SIGN IN",ImVec2(346,40))) {
             if (!g_loginUser[0] || !g_loginPassword[0]) strcpy_s(g_loginMessage,"Enter your administrator credentials");
             else if (FrostLoginRequest()) g_authenticated=true;
