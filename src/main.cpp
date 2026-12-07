@@ -631,6 +631,7 @@ namespace render_ui {
         const float valueWidth = ImGui::CalcTextSize(valueText).x;
         ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - valueWidth - 12.0f);
         ImGui::TextColored(ImVec4(.72f, .82f, .90f, 1.0f), "%s", valueText);
+        ImGui::NewLine();
         const float available = std::max(120.0f, ImGui::GetContentRegionAvail().x);
         ImGui::SetNextItemWidth(available);
         ImGui::SliderInt(id, value, minValue, maxValue, format);
