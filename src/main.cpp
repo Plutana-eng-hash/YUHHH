@@ -401,6 +401,11 @@ static void RunCommand() {
         AddLine("Available: help, clear, version, about, snow, time");
         AddLine("Frost-Cli is a local visual command workspace.");
     } else if (cmd == "clear") history.clear();
+    else if (cmd == "status") AddLine("Roblox: " + FrostEspStatus());
+    else if (cmd == "offsets") {
+        AddLine("Roblox version: " + (g_offsets.version.empty() ? std::string("Unknown") : g_offsets.version));
+        AddLine("Offset classes loaded: " + std::to_string(g_offsets.values.size()));
+    }
     else if (cmd == "version") AddLine("Frost-Cli v1.0.0 | Windows x64");
     else if (cmd == "about") AddLine("Frost-Cli — crisp tools, calm interface, winter-blue visuals.");
     else if (cmd == "snow") { autoSnow = !autoSnow; AddLine(autoSnow ? "Snowfall enabled." : "Snowfall paused."); }
@@ -787,10 +792,67 @@ namespace render_ui {
         draw->AddText(poppins, 17, ImVec2(pos.x + 13, pos.y + 281), muted, "General");
         ImGui::SetCursorPos(ImVec2(13, 299));
         if (ImGui::Rendertab("s", "Settings", menuTab == 2)) menuTab = 2;
+        ImGui::SetCursorPos(ImVec2(13, 337));
+        if (ImGui::Rendertab("d", "Debug", menuTab == 3)) menuTab = 3;
 
         if (menuTab == 0) legit_bot_tab();
         else if (menuTab == 1) players_tab();
         else if (menuTab == 2) settings_tab();
+        else if (menuTab == 3) debug_tab();
+    }
+
+
+    void debug_tab() {
+        static bool autoScroll = true;
+        static std::string lastStatus;
+        static auto lastStatusCheck = std::chrono::steady_clock::now() - std::chrono::seconds(2);
+        const auto now = std::chrono::steady_clock::now();
+        if (now - lastStatusCheck >= std::chrono::milliseconds(500)) {
+            const std::string status = FrostEspStatus();
+            if (status != lastStatus) {
+                lastStatus = status;
+                AddLine(status == "Roblox is not running" ? "[WARN] Roblox is not running." : "[INFO] " + status);
+            }
+            lastStatusCheck = now;
+        }
+
+        ImGui::SetCursorPos(ImVec2(169, 38));
+        ImGui::MenuChild("Debug terminal", ImVec2(656, 420));
+        {
+            ImGui::SetCursorPos(ImVec2(14, 12));
+            ImGui::TextColored(ImVec4(.48f,.79f,1,1), "DEBUG CONSOLE");
+            ImGui::SameLine();
+            ImGui::TextDisabled("| Live application diagnostics");
+            ImGui::SetCursorPos(ImVec2(14, 40));
+            ImGui::TextDisabled("Roblox status:");
+            ImGui::SameLine();
+            const bool missing = FrostEspStatus() == "Roblox is not running";
+            ImGui::TextColored(missing ? ImVec4(1.0f,.48f,.43f,1) : ImVec4(.45f,.85f,.68f,1), "%s", FrostEspStatus().c_str());
+
+            ImGui::SetCursorPos(ImVec2(14, 66));
+            ImGui::BeginChild("##debug_output", ImVec2(-14, 280), true, ImGuiWindowFlags_HorizontalScrollbar);
+            for (const auto& line : history) {
+                const bool warning = line.find("WARN") != std::string::npos || line.find("not running") != std::string::npos;
+                ImGui::TextColored(warning ? ImVec4(1.0f,.57f,.48f,1) : ImVec4(.82f,.86f,.91f,1), "%s", line.c_str());
+            }
+            if (autoScroll && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 24.0f)
+                ImGui::SetScrollHereY(1.0f);
+            ImGui::EndChild();
+
+            ImGui::SetCursorPos(ImVec2(14, 355));
+            ImGui::SetNextItemWidth(500);
+            if (ImGui::InputText("##debug_command", command, sizeof(command), ImGuiInputTextFlags_EnterReturnsTrue))
+                RunCommand();
+            ImGui::SameLine();
+            if (ImGui::Button("RUN", ImVec2(58, 0))) RunCommand();
+            ImGui::SameLine();
+            if (ImGui::Button("CLEAR", ImVec2(58, 0))) history.clear();
+            ImGui::SetCursorPos(ImVec2(14, 390));
+            ImGui::Checkbox("Auto-scroll", &autoScroll);
+            ImGui::SameLine();
+            ImGui::TextDisabled("Commands: help, status, offsets, version, time, snow, clear");
+        }
+        ImGui::EndChild();
     }
 
     void settings_tab() {
