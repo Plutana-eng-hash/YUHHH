@@ -477,6 +477,18 @@ void Run() {
         }
         if (!running.load()) break;
         auto now = std::chrono::steady_clock::now();
+        // Detect Roblox closing while attached and release the stale handle so
+        // the worker can report the exact state and automatically reconnect.
+        if (attached && processHandle && WaitForSingleObject(processHandle, 0) == WAIT_OBJECT_0) {
+            CloseHandle(processHandle);
+            processHandle = nullptr;
+            processId = 0;
+            moduleBase = 0;
+            dataModel = 0;
+            attached = false;
+            players.clear();
+            SetStatus("Roblox is not running");
+        }
         if (!attached) {
             if (Attach()) {
                 attached = true;
