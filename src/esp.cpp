@@ -190,6 +190,7 @@ bool Attach() {
     processHandle = handle;
     const char* required[][2] = {
         { "Instance", "ChildrenStart" }, { "Instance", "ChildrenEnd" },
+        { "Instance", "ChildrenStride" },
         { "Instance", "ClassDescriptor" }, { "Instance", "ClassName" },
         { "Instance", "NameContainer" },
         // Instance::Name is zero in this dump and is a valid field offset, not a missing value.
