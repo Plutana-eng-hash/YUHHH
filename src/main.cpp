@@ -617,23 +617,38 @@ static bool FrostLoginRequest() {
 }
 
 namespace render_ui {
+    // Compact, aligned setting controls. The slider track uses the child's
+    // actual remaining width so it stays inside the card outline at every size.
     static void SliderSetting(const char* label, const char* id, int* value, int minValue, int maxValue, const char* format = "%d") {
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 5.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(7.0f, 5.0f));
+        ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(.42f, .72f, .91f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(.60f, .84f, 1.0f, 1.0f));
         ImGui::TextDisabled("%s", label);
-        ImGui::SetNextItemWidth(284.0f);
+        char valueText[32]{};
+        sprintf_s(valueText, format, *value);
+        const float valueWidth = ImGui::CalcTextSize(valueText).x;
+        ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - valueWidth - 12.0f);
+        ImGui::TextColored(ImVec4(.72f, .82f, .90f, 1.0f), "%s", valueText);
+        const float available = std::max(120.0f, ImGui::GetContentRegionAvail().x);
+        ImGui::SetNextItemWidth(available);
         ImGui::SliderInt(id, value, minValue, maxValue, format);
-        ImGui::Spacing();
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(3);
+        ImGui::Dummy(ImVec2(0.0f, 3.0f));
     }
 
     static void ComboSetting(const char* label, const char* id, int* value, const char* const items[], int count) {
         ImGui::TextDisabled("%s", label);
-        ImGui::SetNextItemWidth(284.0f);
+        ImGui::SetNextItemWidth(std::max(120.0f, ImGui::GetContentRegionAvail().x));
         ImGui::Combo(id, value, items, count);
-        ImGui::Spacing();
+        ImGui::Dummy(ImVec2(0.0f, 3.0f));
     }
 
     void legit_bot_tab() {
         ImGui::SetCursorPos(ImVec2(169, 38));
-        ImGui::MenuChild("Aimbot", ImVec2(320, 218));
+        ImGui::MenuChild("Aimbot", ImVec2(320, 226));
         {
             ImGui::SetCursorPos(ImVec2(12, 12));
             static bool enabled = true, aimKey = true, recoilControl = true, visibilityCheck = true;
@@ -648,7 +663,7 @@ namespace render_ui {
         ImGui::EndChild();
 
         ImGui::SetCursorPos(ImVec2(505, 38));
-        ImGui::MenuChild("Targeting", ImVec2(320, 218));
+        ImGui::MenuChild("Targeting", ImVec2(320, 226));
         {
             ImGui::SetCursorPos(ImVec2(12, 12));
             static bool targetPlayers = true, targetVisibleOnly = true, teamCheck = true;
@@ -663,7 +678,7 @@ namespace render_ui {
         }
         ImGui::EndChild();
 
-        ImGui::SetCursorPos(ImVec2(169, 275));
+        ImGui::SetCursorPos(ImVec2(169, 280));
         ImGui::MenuChild("Triggerbot", ImVec2(320, 215));
         {
             ImGui::SetCursorPos(ImVec2(12, 12));
@@ -676,7 +691,7 @@ namespace render_ui {
         }
         ImGui::EndChild();
 
-        ImGui::SetCursorPos(ImVec2(505, 275));
+        ImGui::SetCursorPos(ImVec2(505, 280));
         ImGui::MenuChild("Assist", ImVec2(320, 215));
         {
             ImGui::SetCursorPos(ImVec2(12, 12));
