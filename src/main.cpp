@@ -156,33 +156,44 @@ static FrostOffsetData EnsureLatestOffsets() {
     const fs::path dir = FrostExecutableDirectory();
     const fs::path versionFile = dir / L"offsets.version";
     const fs::path offsetsFile = dir / L"offsets.json";
-    std::string cachedVersion;
-    { std::ifstream in(versionFile); if (in) std::getline(in, cachedVersion); }
+
+    // The provider publishes the complete metadata + Offsets object at this URL.
+    // Fetch it directly; there is no separate /roblox/version endpoint dependency.
     try {
-        std::string liveVersion = HttpGet(L"offsets.imtheo.lol", L"/roblox/version");
-        if (liveVersion.empty() || liveVersion.size() > 256) throw std::runtime_error("Invalid live version response");
-        if (liveVersion != cachedVersion || !fs::exists(offsetsFile)) {
-            std::string payload = HttpGet(L"offsets.imtheo.lol", L"/offsets.json");
-            FrostOffsetData validated = ParseOffsetJson(payload);
-            if (!validated.version.empty() && validated.version != liveVersion)
-                throw std::runtime_error("Offset payload version does not match live version");
-            const fs::path temp = dir / L"offsets.json.tmp";
-            { std::ofstream out(temp, std::ios::binary | std::ios::trunc); if (!out || !out.write(payload.data(), (std::streamsize)payload.size())) throw std::runtime_error("Failed writing offsets cache"); }
-            if (!MoveFileExW(temp.c_str(), offsetsFile.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                throw std::runtime_error("Failed replacing offsets cache");
-            const fs::path versionTemp = dir / L"offsets.version.tmp";
-            { std::ofstream out(versionTemp, std::ios::trunc); if (!out) throw std::runtime_error("Failed writing version cache"); out << liveVersion; }
-            if (!MoveFileExW(versionTemp.c_str(), versionFile.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                throw std::runtime_error("Failed replacing version cache");
-            LogStartup("Roblox offsets cache refreshed.");
-        } else LogStartup("Roblox offsets version unchanged; using disk cache.");
+        std::string payload = HttpGet(L"offsets.imtheo.lol", L"/Offsets.json");
+        FrostOffsetData validated = ParseOffsetJson(payload);
+        if (validated.version.empty())
+            throw std::runtime_error("Offsets.json is missing the Roblox Version field");
+
+        const fs::path temp = dir / L"offsets.json.tmp";
+        {
+            std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+            if (!out || !out.write(payload.data(), static_cast<std::streamsize>(payload.size())))
+                throw std::runtime_error("Failed writing offsets cache");
+        }
+        if (!MoveFileExW(temp.c_str(), offsetsFile.c_str(),
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            throw std::runtime_error("Failed replacing offsets cache");
+
+        const fs::path versionTemp = dir / L"offsets.version.tmp";
+        {
+            std::ofstream out(versionTemp, std::ios::trunc);
+            if (!out) throw std::runtime_error("Failed writing version cache");
+            out << validated.version;
+        }
+        if (!MoveFileExW(versionTemp.c_str(), versionFile.c_str(),
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            throw std::runtime_error("Failed replacing version cache");
+
+        LogStartup("Roblox offsets refreshed from offsets.imtheo.lol/Offsets.json.");
+        return validated;
     } catch (const std::exception& e) {
         std::string message = std::string("Offsets update unavailable: ") + e.what();
         LogStartup(message.c_str());
         if (!fs::exists(offsetsFile)) throw;
         LogStartup("Using previously cached Roblox offsets.");
+        return LoadCachedOffsets(offsetsFile);
     }
-    return LoadCachedOffsets(offsetsFile);
 }
 static FrostOffsetData g_offsets;
 static uintptr_t GetOffset(const char* className, const char* fieldName) {
