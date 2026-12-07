@@ -491,6 +491,8 @@ static void FrostDeleteSession() {
     if (!path.empty()) { std::error_code ec; fs::remove(path, ec); }
 }
 static bool FrostValidateSession(const std::string& token) {
+    // LOCAL TEST LOGIN: no Cloudflare deployment or account secrets required.
+    if (token == "FROST_LOCAL_TEST_SESSION_V1") return true;
     const wchar_t* host = L"frost-cli-auth.bu1ttickler69420.workers.dev";
     HINTERNET session = WinHttpOpen(L"Frost-Cli/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
@@ -551,6 +553,20 @@ static std::string JsonEscape(const char* input) {
     return out;
 }
 static bool FrostLoginRequest() {
+    // LOCAL TEST LOGIN: credentials are intentionally hard-coded for this test build.
+    const bool valid = (strcmp(g_loginUser, "Plutana-eng") == 0 &&
+                        strcmp(g_loginPassword, "1") == 0);
+    SecureZeroMemory(g_loginPassword, sizeof(g_loginPassword));
+    if (!valid) {
+        strcpy_s(g_loginMessage, "Incorrect username or password");
+        return false;
+    }
+    strcpy_s(g_accountUsername, "Plutana-eng");
+    strcpy_s(g_authToken, "FROST_LOCAL_TEST_SESSION_V1");
+    strcpy_s(g_loginMessage, "Login successful");
+    FrostSaveSession();
+    return true;
+
     const wchar_t* host = L"frost-cli-auth.bu1ttickler69420.workers.dev";
     HINTERNET session = WinHttpOpen(L"Frost-Cli/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
