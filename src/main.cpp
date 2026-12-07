@@ -160,7 +160,7 @@ static FrostOffsetData EnsureLatestOffsets() {
     // The provider publishes the complete metadata + Offsets object at this URL.
     // Fetch it directly; there is no separate /roblox/version endpoint dependency.
     try {
-        std::string payload = HttpGet(L"offsets.imtheo.lol", L"/Offsets.json");
+        std::string payload = HttpGet(L"bottega-lol-offsets.vercel.app", L"/api/download/4e9b1d13-3401-4ad9-8b91-f9f5dab56c25/offsets.json");
         FrostOffsetData validated = ParseOffsetJson(payload);
         if (validated.version.empty())
             throw std::runtime_error("Offsets.json is missing the Roblox Version field");
@@ -185,7 +185,7 @@ static FrostOffsetData EnsureLatestOffsets() {
             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
             throw std::runtime_error("Failed replacing version cache");
 
-        LogStartup("Roblox offsets refreshed from offsets.imtheo.lol/Offsets.json.");
+        LogStartup("Roblox offsets refreshed from bottega-lol-offsets.vercel.app API.");
         return validated;
     } catch (const std::exception& e) {
         std::string message = std::string("Offsets update unavailable: ") + e.what();
