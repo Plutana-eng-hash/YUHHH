@@ -775,6 +775,7 @@ namespace render_ui {
     }
 
     void settings_tab();
+    void debug_tab();
 
     void RenderTab() {
         ImDrawList* draw = ImGui::GetWindowDrawList();
