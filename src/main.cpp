@@ -833,29 +833,50 @@ namespace render_ui {
     void login_screen() {
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 display = ImGui::GetIO().DisplaySize;
-        draw->AddRectFilled(ImVec2(0,0), display, IM_COL32(19,19,20,255));
-        draw->AddRectFilled(ImVec2(0,0), ImVec2(display.x, 5), IM_COL32(235,235,238,255));
-        const ImVec2 panelSize(410, 390);
+        draw->AddRectFilled(ImVec2(0,0), display, IM_COL32(16,17,20,255));
+        draw->AddRectFilled(ImVec2(0,0), ImVec2(display.x, 4), IM_COL32(92,211,222,255));
+        const float panelWidth = std::min(500.0f, std::max(360.0f, display.x - 48.0f));
+        const float panelHeight = 430.0f;
+        const ImVec2 panelSize(panelWidth, panelHeight);
         const ImVec2 panelPos((display.x-panelSize.x)*0.5f,(display.y-panelSize.y)*0.5f);
-        draw->AddRectFilled(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y), IM_COL32(29,29,31,255), 5.0f);
-        draw->AddRect(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y), IM_COL32(68,68,72,255), 5.0f, 0, 1.0f);
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+24));
+        const float left = panelPos.x + 34.0f;
+        const float fieldWidth = panelWidth - 68.0f;
+        draw->AddRectFilled(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y), IM_COL32(29,30,34,255), 9.0f);
+        draw->AddRect(panelPos, ImVec2(panelPos.x+panelSize.x,panelPos.y+panelSize.y), IM_COL32(67,72,80,255), 9.0f, 0, 1.0f);
+
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12.0f, 11.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 7.0f));
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+27.0f));
         ImGui::PushFont(poppins); ImGui::Text("FROST-CLI"); ImGui::PopFont();
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+54));
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+57.0f));
         ImGui::TextDisabled("ADMINISTRATOR SIGN IN");
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+104)); ImGui::TextDisabled("USERNAME");
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+126)); ImGui::SetNextItemWidth(346);
-        ImGui::InputText("##login_username",g_loginUser,sizeof(g_loginUser));
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+174)); ImGui::TextDisabled("PASSWORD");
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+196)); ImGui::SetNextItemWidth(346);
-        ImGui::InputText("##login_password",g_loginPassword,sizeof(g_loginPassword),ImGuiInputTextFlags_Password);
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+252)); ImGui::SetNextItemWidth(346);
-        if (ImGui::Button("SIGN IN",ImVec2(346,40))) {
-            if (!g_loginUser[0] || !g_loginPassword[0]) strcpy_s(g_loginMessage,"Enter your administrator credentials");
-            else if (FrostLoginRequest()) g_authenticated=true;
+
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+112.0f));
+        ImGui::TextDisabled("USERNAME");
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+135.0f));
+        ImGui::SetNextItemWidth(fieldWidth);
+        ImGui::InputText("##login_username", g_loginUser, sizeof(g_loginUser));
+
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+194.0f));
+        ImGui::TextDisabled("PASSWORD");
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+217.0f));
+        ImGui::SetNextItemWidth(fieldWidth);
+        ImGui::InputText("##login_password", g_loginPassword, sizeof(g_loginPassword), ImGuiInputTextFlags_Password);
+
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+278.0f));
+        ImGui::SetNextItemWidth(fieldWidth);
+        if (ImGui::Button("SIGN IN", ImVec2(fieldWidth, 46.0f))) {
+            if (!g_loginUser[0] || !g_loginPassword[0]) strcpy_s(g_loginMessage, "Enter your administrator credentials");
+            else if (FrostLoginRequest()) g_authenticated = true;
         }
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+310)); ImGui::TextDisabled("%s",g_loginMessage);
-        ImGui::SetCursorPos(ImVec2(panelPos.x+32,panelPos.y+344)); ImGui::TextDisabled("Secure Cloudflare sign-in  |  Encrypted session memory");
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+344.0f));
+        ImGui::PushTextWrapPos(panelPos.x + panelWidth - 30.0f);
+        ImGui::TextColored(ImVec4(.95f,.63f,.48f,1.0f), "%s", g_loginMessage);
+        ImGui::PopTextWrapPos();
+        ImGui::SetCursorPos(ImVec2(left, panelPos.y+390.0f));
+        ImGui::TextDisabled("Cloudflare-secured  |  Encrypted session");
+        ImGui::PopStyleVar(3);
     }
 
     void Render() {
