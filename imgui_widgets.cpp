@@ -5036,10 +5036,8 @@ bool ImGui::Rendertab(const char* icon, const char* label, bool selected)
     ImGuiContext& g = *GImGui;
     const ImGuiStyle& style = g.Style;
     const ImGuiID id = window->GetID(icon);
-    const ImVec2 label_size = ImGui::CalcTextSize(icon);
-
     ImVec2 pos = window->DC.CursorPos;
-    ImVec2 size = { 135, 30 };
+    ImVec2 size = { 139, 34 };
 
     const ImRect bb(pos, ImVec2(pos.x + size.x, pos.y + size.y));
     ImGui::ItemSize(size, 0);
@@ -5082,20 +5080,20 @@ bool ImGui::Rendertab(const char* icon, const char* label, bool selected)
     it_fill->second = ImClamp(it_fill->second + (2.55f * ImGui::GetIO().DeltaTime * (selected ? 1.f : -1.0f)), it_hover->second, 1.f);
     it_fill->second *= min(GetStyle().Alpha * 1.2, 1.f);
 
-    GetWindowDrawList()->AddText(poppins, 19, ImVec2(bb.Min.x + 40, bb.Min.y + 5), ImColor(65, 65, 65, int(255 * GetStyle().Alpha)), label);
-    GetWindowDrawList()->AddText(font_icon, 18, ImVec2(bb.Min.x + 10, bb.Min.y + 5), ImColor(65, 65, 65, int(255 * GetStyle().Alpha)), icon);
+    GetWindowDrawList()->AddText(poppins, 17, ImVec2(bb.Min.x + 42, bb.Min.y + 8), ImColor(155, 158, 166, int(255 * GetStyle().Alpha)), label);
+    GetWindowDrawList()->AddText(font_icon, 17, ImVec2(bb.Min.x + 12, bb.Min.y + 8), ImColor(155, 158, 166, int(255 * GetStyle().Alpha)), icon);
 
     if (selected)
     {
-        GetWindowDrawList()->AddRectFilled(ImVec2(bb.Min.x, bb.Min.y), ImVec2(bb.Max.x, bb.Max.y), ImColor(41, 41, 41, int(255 * it_fill->second)), 5);
-        GetWindowDrawList()->AddRectFilled(ImVec2(pos.x, pos.y + 5), ImVec2(pos.x + it_fill->second * 2, pos.y + 25), ImColor(174, 139, 148, int(255 * GetStyle().Alpha)), 10.f, ImDrawCornerFlags_Right);
+        GetWindowDrawList()->AddRectFilled(ImVec2(bb.Min.x, bb.Min.y), ImVec2(bb.Max.x, bb.Max.y), ImColor(45, 49, 56, int(255 * it_fill->second)), 6);
+        GetWindowDrawList()->AddRectFilled(ImVec2(pos.x, pos.y + 6), ImVec2(pos.x + 3, pos.y + 28), ImColor(92, 190, 224, int(255 * GetStyle().Alpha)), 3.f, ImDrawCornerFlags_Right);
 
-        GetWindowDrawList()->AddText(font_icon, 18, ImVec2(bb.Min.x + 10, bb.Min.y + 5), ImColor(255, 255, 255, int(255 * it_fill->second)), icon);
-        GetWindowDrawList()->AddText(poppins, 19, ImVec2(bb.Min.x + 40, bb.Min.y + 5), ImColor(255, 255, 255, int(255 * it_fill->second)), label);
+        GetWindowDrawList()->AddText(font_icon, 18, ImVec2(bb.Min.x + 12, bb.Min.y + 8), ImColor(220, 241, 252, int(255 * it_fill->second)), icon);
+        GetWindowDrawList()->AddText(poppins, 19, ImVec2(bb.Min.x + 42, bb.Min.y + 8), ImColor(245, 248, 250, int(255 * it_fill->second)), label);
     }
 
     if (ImGui::IsItemHovered()) {
-        GetWindowDrawList()->AddRect(ImVec2(bb.Min.x - 1, bb.Min.y), ImVec2(bb.Max.x, bb.Max.y), ImColor(75, 75, 75, int(255 * it_filled->second)), 5);
+        GetWindowDrawList()->AddRect(ImVec2(bb.Min.x - 1, bb.Min.y), ImVec2(bb.Max.x, bb.Max.y), ImColor(92, 190, 224, int(255 * it_filled->second)), 6);
     }
 
     return pressed;
