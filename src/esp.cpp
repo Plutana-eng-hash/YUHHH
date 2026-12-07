@@ -137,19 +137,25 @@ std::string InstanceClass(u64 instance) {
 
 std::vector<u64> Children(u64 instance) {
     std::vector<u64> result;
-    u64 startOffset = Off("Instance", "ChildrenStart");
-    u64 endOffset = Off("Instance", "ChildrenEnd");
-    if (!instance || !startOffset || !endOffset) return result;
-    u64 container = ReadPointer(instance + startOffset);
+    const u64 startOffset = Off("Instance", "ChildrenStart");
+    const u64 endOffset = Off("Instance", "ChildrenEnd");
+    // Current dumps store child entries as 16-byte records, not packed u64 pointers.
+    const u64 stride = Off("Instance", "ChildrenStride");
+    if (!instance || !startOffset || !endOffset || !stride || stride < sizeof(u64) || stride > 64) return result;
+
+    const u64 container = ReadPointer(instance + startOffset);
     if (!ValidAddress(container)) return result;
-    u64 begin = ReadPointer(container);
-    u64 end = ReadPointer(container + endOffset);
-    if (!ValidAddress(begin) || end <= begin || end - begin > 0x10000 || ((end - begin) % sizeof(u64)) != 0) return result;
-    size_t count = static_cast<size_t>((end - begin) / sizeof(u64));
+    const u64 begin = ReadPointer(container);
+    const u64 end = ReadPointer(container + endOffset);
+    if (!ValidAddress(begin) || end <= begin || end - begin > 0x10000 || ((end - begin) % stride) != 0) return result;
+
+    const size_t count = static_cast<size_t>((end - begin) / stride);
     if (count > 512) return result;
-    result.resize(count);
-    SIZE_T bytes = 0;
-    if (!ReadProcessMemory(processHandle, reinterpret_cast<LPCVOID>(begin), result.data(), count * sizeof(u64), &bytes) || bytes != count * sizeof(u64)) result.clear();
+    result.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        const u64 child = ReadPointer(begin + static_cast<u64>(i) * stride);
+        if (ValidAddress(child)) result.push_back(child);
+    }
     return result;
 }
 
@@ -185,7 +191,8 @@ bool Attach() {
     const char* required[][2] = {
         { "Instance", "ChildrenStart" }, { "Instance", "ChildrenEnd" },
         { "Instance", "ClassDescriptor" }, { "Instance", "ClassName" },
-        { "Instance", "NameContainer" }, { "Instance", "Name" },
+        { "Instance", "NameContainer" },
+        // Instance::Name is zero in this dump and is a valid field offset, not a missing value.
         { "FakeDataModel", "Pointer" }, { "FakeDataModel", "RealDataModel" },
         { "Workspace", "CurrentCamera" }, { "Camera", "Position" },
         { "Camera", "Rotation" }, { "Camera", "FieldOfView" },
