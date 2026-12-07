@@ -47,6 +47,27 @@ async function makeToken(username, secret) {
   return payload + "." + base64url(new Uint8Array(signature));
 }
 
+
+function decodeBase64url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+}
+async function validToken(token, secret) {
+  if (typeof token !== "string" || token.length > 1024) return false;
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
+    );
+    const signatureValid = await crypto.subtle.verify("HMAC", key, decodeBase64url(parts[1]), encoder.encode(parts[0]));
+    if (!signatureValid) return false;
+    const payload = JSON.parse(new TextDecoder().decode(decodeBase64url(parts[0])));
+    return payload.aud === "frost-cli" && payload.sub &&
+      Number.isInteger(payload.exp) && payload.exp > Math.floor(Date.now() / 1000);
+  } catch { return false; }
+}
 function rateLimit(ip) {
   const now = Date.now();
   const entry = attempts.get(ip);
@@ -63,6 +84,13 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "Frost-Cli authentication", status: "online" });
+    }
+    if (request.method === "POST" && url.pathname === "/session") {
+      if (!env.AUTH_SECRET) return json({ error: "Authentication service is not configured" }, 503);
+      let sessionBody;
+      try { sessionBody = await request.json(); } catch { return json({ error: "Invalid request" }, 400); }
+      if (await validToken(sessionBody?.token, env.AUTH_SECRET)) return json({ valid: true });
+      return json({ valid: false }, 401);
     }
     if (request.method !== "POST" || url.pathname !== "/login") {
       return json({ error: "Not found" }, 404);
@@ -89,8 +117,8 @@ export default {
       return json({ error: "Invalid request" }, 400);
     }
 
-    const valid = constantTimeEqual(body.username, env.ADMIN_USERNAME) &&
-      constantTimeEqual(body.password, env.ADMIN_PASSWORD);
+    const valid = constantTimeEqual(body.username.trim().toLowerCase(), env.ADMIN_USERNAME.trim().toLowerCase()) &&
+      constantTimeEqual(body.password.trim(), env.ADMIN_PASSWORD.trim());
     if (!valid) return json({ error: "Invalid username or password" }, 401);
 
     attempts.delete(ip);
